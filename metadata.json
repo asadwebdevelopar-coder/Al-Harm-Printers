@@ -1,0 +1,6 @@
+{
+  "name": "Al Harm Printers",
+  "description": "Professional Printing Services in Faisalabad — Flex Printing, Business Cards, Wedding Cards, Brochures, Stickers & Bulk Printing Press.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

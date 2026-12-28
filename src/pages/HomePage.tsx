@@ -1,0 +1,303 @@
+import { useState } from 'react';
+import {
+  ArrowRight,
+  Award,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  ShieldCheck,
+  Star,
+  Truck,
+} from 'lucide-react';
+import {
+  HOME_SERVICES,
+  IMAGES,
+  REVIEWS_LIST,
+  WHY_CHOOSE_POINTS,
+} from '../data/siteData';
+import { PageRoute } from '../types';
+
+interface HomePageProps {
+  onNavigate: (page: PageRoute) => void;
+  onOpenQuote: (subject?: string) => void;
+}
+
+const TRUST_ITEMS = [
+  { icon: Award, line1: 'Top Quality', line2: 'Printing' },
+  { icon: Truck, line1: 'Fast', line2: 'Fast Delivery' },
+  { icon: Clock, line1: 'Affordable', line2: 'Prices' },
+  { icon: ShieldCheck, line1: 'Customer', line2: 'Satisfaction' },
+];
+
+export function HomePage({ onNavigate, onOpenQuote }: HomePageProps) {
+  const [reviewIndex, setReviewIndex] = useState(0);
+  const currentReview = REVIEWS_LIST[reviewIndex];
+
+  const handlePrev = () => {
+    setReviewIndex((prev) => (prev - 1 + REVIEWS_LIST.length) % REVIEWS_LIST.length);
+  };
+
+  const handleNext = () => {
+    setReviewIndex((prev) => (prev + 1) % REVIEWS_LIST.length);
+  };
+
+  return (
+    <div className="bg-white">
+      {/* HERO SECTION */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#f8fbff] via-[#e8f2ff] to-[#cfe3ff]">
+        {/* Right hero printer photo seamlessly blended edge-to-edge */}
+        <div className="hidden lg:block absolute inset-y-0 right-0 w-[56%] pointer-events-none">
+          <img
+            src={IMAGES.heroPrinter}
+            alt="Large format printing machine producing vibrant color print"
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover object-center hero-mask"
+          />
+        </div>
+
+        <div className="relative max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 items-center gap-6 min-h-[380px] md:min-h-[450px]">
+          <div className="lg:col-span-6 py-12 lg:py-16 z-10">
+            <h1 className="font-display font-extrabold text-[40px] sm:text-[50px] lg:text-[56px] leading-[1.06] tracking-tight text-[#0f172a]">
+              Professional
+              <br />
+              <span className="text-[#0e5bd8]">Printing</span> Services
+            </h1>
+
+            <p className="mt-5 text-[16px] sm:text-[18px] leading-relaxed text-[#1e293b] font-medium max-w-md">
+              High Quality Printing <span className="text-[#0e5bd8] mx-1">•</span> Affordable Rates
+              <br />
+              On Time Delivery
+            </p>
+
+            <div className="mt-7 flex flex-wrap items-center gap-3.5">
+              <button
+                type="button"
+                onClick={() => onOpenQuote()}
+                className="bg-[#0e5bd8] hover:bg-[#0a4ab3] text-white font-semibold text-[15px] px-7 py-3 rounded-full cursor-pointer transition-colors duration-150 shadow-md shadow-blue-900/15"
+              >
+                Get Quote
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('services')}
+                className="border-2 border-[#0e5bd8] text-[#0e5bd8] hover:bg-[#0e5bd8] hover:text-white font-semibold text-[15px] px-7 py-2.5 rounded-full cursor-pointer transition-colors duration-150 bg-white/85"
+              >
+                Explore Services
+              </button>
+            </div>
+          </div>
+
+          {/* Mobile/Tablet Hero Image */}
+          <div className="lg:hidden pb-6">
+            <div className="rounded-2xl overflow-hidden shadow-md">
+              <img
+                src={IMAGES.heroPrinter}
+                alt="Large format printing machine producing vibrant color print"
+                referrerPolicy="no-referrer"
+                className="w-full h-[240px] sm:h-[320px] object-cover object-center"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* TRUST STRIP */}
+      <section className="bg-white border-b border-slate-100">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-2 lg:grid-cols-4 gap-5">
+          {TRUST_ITEMS.map(({ icon: Icon, line1, line2 }) => (
+            <div key={line1 + line2} className="flex items-center justify-start sm:justify-center gap-3.5">
+              <span className="w-11 h-11 rounded-full bg-[#eef5ff] text-[#0e5bd8] flex items-center justify-center shrink-0">
+                <Icon className="w-5.5 h-5.5" strokeWidth={2} />
+              </span>
+              <div className="leading-tight">
+                <p className="font-display font-bold text-[15px] text-[#0a2351]">{line1}</p>
+                <p className="text-[13px] text-slate-600">{line2}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* OUR SERVICES (5 CARDS) */}
+      <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14">
+        <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+          <div className="sm:mx-auto text-left sm:text-center">
+            <h2 className="font-display font-bold text-[30px] sm:text-[34px] text-[#0a2351] tracking-tight">
+              Our Services
+            </h2>
+            <p className="mt-1 text-[15px] text-slate-600">
+              We provide a wide range of printing services
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('services')}
+            className="sm:absolute sm:right-0 sm:top-1/2 sm:-translate-y-1/2 inline-flex items-center gap-1.5 border border-[#0e5bd8] text-[#0e5bd8] hover:bg-[#0e5bd8] hover:text-white font-semibold text-[13.5px] px-4 py-2 rounded-full whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 self-start sm:self-auto"
+          >
+            View All Services
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5">
+          {HOME_SERVICES.map((service) => (
+            <button
+              key={service.id}
+              type="button"
+              onClick={() => onNavigate('services')}
+              className="group text-left bg-white rounded-xl overflow-hidden border border-slate-200/80 shadow-sm hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+            >
+              <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
+                <img
+                  src={service.image}
+                  alt={service.title}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                />
+              </div>
+              <div className="py-3.5 px-3 text-center">
+                <h3 className="font-display font-bold text-[15px] text-[#0a2351] group-hover:text-[#0e5bd8] transition-colors">
+                  {service.title}
+                </h3>
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* WHY CHOOSE AL HARM PRINTERS */}
+      <section className="relative overflow-hidden bg-[#013571] text-white">
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'linear-gradient(90deg, #04204f 0%, #022a5f 38%, #013571 65%, #013571 100%)',
+          }}
+        />
+
+        {/* Right flat-lay collage seamlessly blended edge-to-edge */}
+        <div className="hidden lg:block absolute inset-y-0 right-0 w-[56%] pointer-events-none">
+          <img
+            src={IMAGES.brochuresCollage}
+            alt="Assorted printed business cards, brochures, stickers, and hang tags"
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover object-center why-choose-mask"
+          />
+        </div>
+
+        <div className="relative max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 items-center gap-6 min-h-[340px]">
+          <div className="lg:col-span-5 py-12 lg:py-16 z-10">
+            <h2 className="font-display font-bold text-[28px] sm:text-[34px] leading-tight tracking-tight text-white">
+              Why Choose Al Harm Printers?
+            </h2>
+            <ul className="mt-6 space-y-3.5">
+              {WHY_CHOOSE_POINTS.map((point) => (
+                <li key={point} className="flex items-center gap-3 text-[16px] sm:text-[17px] font-medium text-white">
+                  <CheckCircle2 className="w-5.5 h-5.5 text-[#3b9bff] shrink-0 fill-white/10" />
+                  <span>{point}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="lg:hidden pb-8">
+            <div className="rounded-2xl overflow-hidden shadow-lg">
+              <img
+                src={IMAGES.brochuresCollage}
+                alt="Assorted printed business cards, brochures, stickers, and hang tags"
+                referrerPolicy="no-referrer"
+                className="w-full h-[240px] sm:h-[300px] object-cover object-center"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* CUSTOMER REVIEWS (HOME) */}
+      <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14">
+        <div className="text-center mb-8">
+          <h2 className="font-display font-bold text-[30px] sm:text-[34px] text-[#0a2351] tracking-tight">
+            Customer Reviews
+          </h2>
+          <p className="mt-1 text-[15px] text-slate-600">What Our Clients Say</p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          {/* Left Rating Card */}
+          <div className="lg:col-span-4 bg-white border border-slate-200/80 rounded-2xl shadow-sm p-6 flex flex-col items-center justify-center text-center">
+            <div className="flex items-center gap-2.5">
+              <span className="w-9 h-9 rounded-full bg-[#fff8e6] flex items-center justify-center">
+                <Star className="w-6 h-6 text-[#f5a623] fill-[#f5a623]" />
+              </span>
+              <span className="font-display font-extrabold text-[40px] leading-none text-[#0f172a] tabular-nums">
+                5.0
+              </span>
+            </div>
+            <div className="mt-3 flex items-center gap-1">
+              {[0, 1, 2, 3, 4].map((idx) => (
+                <Star
+                  key={idx}
+                  className="w-5 h-5 text-[#f5a623] fill-[#f5a623]"
+                />
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('reviews')}
+              className="mt-2.5 text-[13.5px] font-semibold text-[#0e5bd8] hover:underline cursor-pointer tabular-nums"
+            >
+              161 Reviews
+            </button>
+          </div>
+
+          {/* Right Testimonial Slider Card */}
+          <div className="lg:col-span-8 bg-white border border-slate-200/80 rounded-2xl shadow-sm p-6 sm:p-7 flex flex-col sm:flex-row items-center gap-5 sm:gap-6">
+            <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-slate-100 shrink-0 bg-[#eef5ff] flex items-center justify-center">
+              {currentReview.avatar ? (
+                <img
+                  src={currentReview.avatar}
+                  alt={currentReview.name}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span className="font-display font-bold text-[22px] text-[#0e5bd8]">
+                  {currentReview.initials}
+                </span>
+              )}
+            </div>
+
+            <div className="flex-1 text-center sm:text-left">
+              <p className="text-[15.5px] sm:text-[16.5px] leading-relaxed text-[#1e293b]">
+                {currentReview.text}
+              </p>
+              <p className="mt-2.5 font-display font-bold text-[15px] text-[#0a2351]">
+                {currentReview.name}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handlePrev}
+                aria-label="Previous review"
+                className="w-9 h-9 rounded-full border border-slate-200 text-[#0e5bd8] hover:bg-[#0e5bd8] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+              >
+                <ChevronLeft className="w-4.5 h-4.5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleNext}
+                aria-label="Next review"
+                className="w-9 h-9 rounded-full border border-slate-200 text-[#0e5bd8] hover:bg-[#0e5bd8] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+              >
+                <ChevronRight className="w-4.5 h-4.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
