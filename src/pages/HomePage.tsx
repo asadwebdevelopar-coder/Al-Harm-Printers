@@ -10,6 +10,7 @@ import {
   Star,
   Truck,
 } from 'lucide-react';
+import { GallerySection } from '../components/GallerySection';
 import {
   HOME_SERVICES,
   IMAGES,
@@ -19,7 +20,7 @@ import {
 import { PageRoute } from '../types';
 
 interface HomePageProps {
-  onNavigate: (page: PageRoute) => void;
+  onNavigate: (page: PageRoute, serviceId?: string) => void;
   onOpenQuote: (subject?: string) => void;
 }
 
@@ -104,15 +105,22 @@ export function HomePage({ onNavigate, onOpenQuote }: HomePageProps) {
 
       {/* TRUST STRIP */}
       <section className="bg-white border-b border-slate-100">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-5 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           {TRUST_ITEMS.map(({ icon: Icon, line1, line2 }) => (
-            <div key={line1 + line2} className="flex items-center justify-start sm:justify-center gap-3.5">
-              <span className="w-11 h-11 rounded-full bg-[#eef5ff] text-[#0e5bd8] flex items-center justify-center shrink-0">
+            <div
+              key={line1 + line2}
+              className="group flex items-center justify-start sm:justify-center gap-3.5 px-4 py-3 rounded-xl border border-transparent hover:border-blue-100 hover:bg-[#f3f7fe] hover:shadow-sm hover:-translate-y-0.5 transition-all duration-200 cursor-default"
+            >
+              <span className="w-11 h-11 rounded-full bg-[#eef5ff] text-[#0e5bd8] group-hover:bg-[#0e5bd8] group-hover:text-white group-hover:scale-110 group-hover:shadow-md flex items-center justify-center shrink-0 transition-all duration-200">
                 <Icon className="w-5.5 h-5.5" strokeWidth={2} />
               </span>
               <div className="leading-tight">
-                <p className="font-display font-bold text-[15px] text-[#0a2351]">{line1}</p>
-                <p className="text-[13px] text-slate-600">{line2}</p>
+                <p className="font-display font-bold text-[15px] text-[#0a2351] group-hover:text-[#0e5bd8] transition-colors duration-200">
+                  {line1}
+                </p>
+                <p className="text-[13px] text-slate-600 group-hover:text-slate-700 transition-colors duration-200">
+                  {line2}
+                </p>
               </div>
             </div>
           ))}
@@ -145,7 +153,7 @@ export function HomePage({ onNavigate, onOpenQuote }: HomePageProps) {
             <button
               key={service.id}
               type="button"
-              onClick={() => onNavigate('services')}
+              onClick={() => onNavigate('services', service.id)}
               className="group text-left bg-white rounded-xl overflow-hidden border border-slate-200/80 shadow-sm hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
             >
               <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
@@ -213,6 +221,17 @@ export function HomePage({ onNavigate, onOpenQuote }: HomePageProps) {
           </div>
         </div>
       </section>
+
+      {/* OUR WORK GALLERY */}
+      <GallerySection
+        title="Our Work Gallery"
+        subtitle="A glimpse of our best printing projects"
+        limit={9}
+        showViewAllButton
+        onViewAll={() => onNavigate('portfolio')}
+        onOpenQuote={onOpenQuote}
+        tinted
+      />
 
       {/* CUSTOMER REVIEWS (HOME) */}
       <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14">

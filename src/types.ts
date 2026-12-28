@@ -3,6 +3,7 @@ export type PageRoute =
   | 'services'
   | 'products'
   | 'portfolio'
+  | 'blog'
   | 'about'
   | 'reviews'
   | 'contact';
@@ -13,6 +14,15 @@ export interface HomeServiceItem {
   image: string;
 }
 
+export interface ServiceSubProduct {
+  id: string;
+  name: string;
+  description: string;
+  spec: string;
+  turnaround: string;
+  image: string;
+}
+
 export interface ServiceItem {
   id: string;
   title: string;
@@ -20,6 +30,7 @@ export interface ServiceItem {
   image: string;
   details: string[];
   turnaround: string;
+  subProducts: ServiceSubProduct[];
 }
 
 export interface ProductItem {
@@ -56,4 +67,16 @@ export interface ReviewItem {
   avatar?: string;
   initials: string;
   likes: number;
+}
+
+export interface BlogPost {
+  id: string;
+  title: string;
+  excerpt: string;
+  category: string;
+  date: string;
+  readTime: string;
+  author: string;
+  image: string;
+  content: string[];
 }

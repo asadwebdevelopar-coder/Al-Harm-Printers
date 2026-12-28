@@ -160,6 +160,11 @@ export function QuoteModal({ open, initialService, onClose }: QuoteModalProps) {
                     onChange={(e) => setService(e.target.value)}
                     className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-[14px] bg-white focus:outline-none focus:border-[#0e5bd8] focus:ring-2 focus:ring-[#0e5bd8]/20"
                   >
+                    {initialService &&
+                      !SERVICES_LIST.some((s) => s.title === initialService) &&
+                      initialService !== 'Labels & Tags' && (
+                        <option value={initialService}>{initialService}</option>
+                      )}
                     {SERVICES_LIST.map((srv) => (
                       <option key={srv.id} value={srv.title}>
                         {srv.title}

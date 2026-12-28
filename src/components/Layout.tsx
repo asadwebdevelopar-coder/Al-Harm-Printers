@@ -64,7 +64,7 @@ export function Header({ activePage, onNavigate, onOpenQuote }: HeaderProps) {
           <BrandLogo />
         </button>
 
-        <nav className="hidden lg:flex items-center gap-6" aria-label="Primary navigation">
+        <nav className="hidden lg:flex items-center gap-5" aria-label="Primary navigation">
           {NAV_ITEMS.map((item) => {
             const isActive = activePage === item.id;
             return (
@@ -239,6 +239,8 @@ export function Footer({ onNavigate }: FooterProps) {
     { label: 'Home', page: 'home' },
     { label: 'Services', page: 'services' },
     { label: 'Products', page: 'products' },
+    { label: 'Gallery', page: 'portfolio' },
+    { label: 'Blog', page: 'blog' },
     { label: 'About Us', page: 'about' },
     { label: 'Reviews', page: 'reviews' },
     { label: 'Contact', page: 'contact' },
