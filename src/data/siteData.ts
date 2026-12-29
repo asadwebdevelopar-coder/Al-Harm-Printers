@@ -30,7 +30,7 @@ export const IMAGES = {
   weddingCardsCloseup: '/src/assets/images/card_wc_closeup.jpg',
   brochuresCollage: '/src/assets/images/brochures_collage_1798452404716.jpg',
   brochuresCard: '/src/assets/images/card_brochures.jpg',
-  stickersCard: '/src/assets/images/card_stickers.jpg',
+  stickersCard: '/assets/aistudio/image_3d812ab7.png',
   labelsTagsCard: '/src/assets/images/card_labels_tags.jpg',
   flyersCard: '/src/assets/images/card_flyers.jpg',
   printingPressShop: '/src/assets/images/printing_press_shop_1798452404647.jpg',
@@ -80,6 +80,15 @@ export const IMAGES = {
   stCozyRedRose: '/assets/aistudio/image_58a8e7ed.png',
   stBurgundyBow: '/assets/aistudio/image_b0520ea6.png',
   stLavenderPurple: '/assets/aistudio/image_b8923be8.png',
+  // Printed Pens & School Copies
+  pensHero: '/src/assets/images/printed_pens_hero_1798546696030.jpg',
+  pensGiftBox: '/src/assets/images/printed_pens_giftbox_1798546695770.jpg',
+  pensStylus: '/src/assets/images/printed_pens_stylus_1798546734447.jpg',
+  pensBulk: '/src/assets/images/printed_pens_bulk_1798546735243.jpg',
+  copiesStack: '/src/assets/images/school_copies_stack_1798546734532.jpg',
+  copiesRegisters: '/src/assets/images/school_copies_registers_1798546696082.jpg',
+  copiesRuled: '/src/assets/images/school_copies_ruled_1798546734998.jpg',
+  copiesBundle: '/src/assets/images/school_copies_bundle_1798546774104.jpg',
 };
 
 export const NAV_ITEMS: { id: PageRoute; label: string }[] = [
@@ -98,7 +107,10 @@ export const HOME_SERVICES: HomeServiceItem[] = [
   { id: 'business-cards', title: 'Business Cards', image: '/assets/aistudio/image_01389111.png' },
   { id: 'wedding-cards', title: 'Wedding Cards', image: IMAGES.weddingCards },
   { id: 'brochures', title: 'Brochures', image: IMAGES.brochuresCard },
-  { id: 'stickers', title: 'Stickers', image: '/assets/aistudio/image_0b446e23.png' },
+  { id: 'stickers', title: 'Stickers', image: IMAGES.stickersCard },
+  { id: 'printed-pens', title: 'Printed Pens', image: IMAGES.pensHero },
+  { id: 'school-copies', title: 'School Copies', image: IMAGES.copiesStack },
+  { id: 'printing-press', title: 'Printing Press', image: IMAGES.printingPressShop },
 ];
 
 export const SERVICES_LIST: ServiceItem[] = [
@@ -367,7 +379,7 @@ export const SERVICES_LIST: ServiceItem[] = [
     id: 'stickers',
     title: 'Stickers',
     description: 'Custom stickers for every need.',
-    image: '/assets/aistudio/image_0b446e23.png',
+    image: IMAGES.stickersCard,
     details: [
       'Waterproof vinyl & paper labels',
       'Custom die-cut shapes & sizes',
@@ -475,6 +487,98 @@ export const SERVICES_LIST: ServiceItem[] = [
       },
     ],
   },
+  {
+    id: 'printed-pens',
+    title: 'Printed Pens',
+    description: 'Custom logo pens for branding & events.',
+    image: IMAGES.pensHero,
+    details: [
+      'Sharp screen & laser logo printing',
+      'Plastic, metal & stylus pen options',
+      'Ideal for corporate gifts & promotions',
+    ],
+    turnaround: '2–4 working days',
+    subProducts: [
+      {
+        id: 'pen-custom-logo',
+        name: 'Custom Logo Ballpoint Pens',
+        description: 'Smooth-writing matte and glossy click pens branded with your company name or logo.',
+        spec: 'Blue / Black Ink · Bulk Packs',
+        turnaround: '2–3 days',
+        image: IMAGES.pensHero,
+      },
+      {
+        id: 'pen-gift-box',
+        name: 'Executive Engraved Gift Pens',
+        description: 'Premium metal pens presented inside velvet-lined navy boxes for VIP gifting.',
+        spec: 'Laser Engraved · Velvet Gift Box',
+        turnaround: '3–4 days',
+        image: IMAGES.pensGiftBox,
+      },
+      {
+        id: 'pen-stylus',
+        name: 'Metal Touch-Stylus Pens',
+        description: 'Dual-purpose metallic ballpoint pens with soft rubber stylus tips for smartphones.',
+        spec: 'Anodized Metal · Custom Print',
+        turnaround: '2–4 days',
+        image: IMAGES.pensStylus,
+      },
+      {
+        id: 'pen-bulk-promo',
+        name: 'Bulk Event Promotional Pens',
+        description: 'Budget-friendly colorful promotional click pens for expos, schools, and campaigns.',
+        spec: '100–5000+ pcs · Assorted Colors',
+        turnaround: '2–3 days',
+        image: IMAGES.pensBulk,
+      },
+    ],
+  },
+  {
+    id: 'school-copies',
+    title: 'School Copies',
+    description: 'Custom notebooks, registers & exercise copies.',
+    image: IMAGES.copiesStack,
+    details: [
+      'Custom school logo & cover printing',
+      'Crisp ruled, math & four-line pages',
+      'Stitched & spiral binding in bulk',
+    ],
+    turnaround: '3–6 working days',
+    subProducts: [
+      {
+        id: 'sc-custom-notebooks',
+        name: 'Custom Cover School Notebooks',
+        description: 'Colorful stitched exercise copies printed with school branding, motto, and subject labels.',
+        spec: '250–300 GSM Laminated Cover · 120–240 Pages',
+        turnaround: '4–5 days',
+        image: IMAGES.copiesStack,
+      },
+      {
+        id: 'sc-ruled-copies',
+        name: 'Ruled & Subject Exercise Copies',
+        description: 'Bright white ruled paper with crisp blue horizontal lines and clean red margin borders.',
+        spec: '70–80 GSM Paper · Urdu / English / Math',
+        turnaround: '3–4 days',
+        image: IMAGES.copiesRuled,
+      },
+      {
+        id: 'sc-spiral-registers',
+        name: 'Hardcover Spiral Registers',
+        description: 'Durable wire-bound academic logs, attendance registers, and college practical books.',
+        spec: 'Hardboard Cover · Wire-O Spiral',
+        turnaround: '4–6 days',
+        image: IMAGES.copiesRegisters,
+      },
+      {
+        id: 'sc-bundle-sets',
+        name: 'School Branded Copy Bundles',
+        description: 'Complete subject-wise notebook bundles custom-printed for academies and institutions.',
+        spec: 'Bulk Institutional Runs · Custom Sizes',
+        turnaround: '5–7 days',
+        image: IMAGES.copiesBundle,
+      },
+    ],
+  },
 ];
 
 export const PRODUCTS_LIST: ProductItem[] = [
@@ -519,6 +623,20 @@ export const PRODUCTS_LIST: ProductItem[] = [
     subtitle: 'Packaging & Retail',
     image: IMAGES.productClearLabels,
     specs: 'Hang Tags, Product Labels & Barcodes',
+  },
+  {
+    id: 'prod-printed-pens',
+    title: 'Printed Pens',
+    subtitle: 'Custom Logo Branding',
+    image: IMAGES.pensHero,
+    specs: 'Plastic, Metal, Stylus & Gift Box Pens',
+  },
+  {
+    id: 'prod-school-copies',
+    title: 'School Copies',
+    subtitle: 'Notebooks & Registers',
+    image: IMAGES.copiesStack,
+    specs: 'Custom School Covers · Ruled & Spiral',
   },
 ];
 
