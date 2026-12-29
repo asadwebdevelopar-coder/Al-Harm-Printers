@@ -2,7 +2,6 @@ import { ReactNode, useState } from 'react';
 import { ArrowRight, Heart, Mail, MapPin, Menu, Phone, X } from 'lucide-react';
 import { BRAND, HOME_SERVICES, NAV_ITEMS } from '../data/siteData';
 import { PageRoute } from '../types';
-import { SocialIcons } from './SocialIcons';
 
 interface HeaderProps {
   activePage: PageRoute;
@@ -262,9 +261,6 @@ export function Footer({ onNavigate }: FooterProps) {
           <p className="mt-3 text-[13.5px] leading-relaxed text-slate-300 max-w-[230px]">
             {BRAND.tagline}
           </p>
-          <div className="mt-4">
-            <SocialIcons variant="footer" />
-          </div>
         </div>
 
         {/* Quick Links */}

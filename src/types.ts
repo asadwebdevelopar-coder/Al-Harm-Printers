@@ -21,6 +21,7 @@ export interface ServiceSubProduct {
   spec: string;
   turnaround: string;
   image: string;
+  imageFit?: 'cover' | 'contain';
 }
 
 export interface ServiceItem {
@@ -80,3 +81,4 @@ export interface BlogPost {
   image: string;
   content: string[];
 }
+

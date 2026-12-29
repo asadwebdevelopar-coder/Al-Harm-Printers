@@ -1,6 +1,16 @@
-import { ArrowLeft, ArrowRight, CheckCircle2, Clock, MessageCircle } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Expand,
+  MessageCircle,
+  X,
+} from 'lucide-react';
 import { PageBanner } from '../components/Layout';
 import { BRAND, IMAGES, SERVICES_LIST } from '../data/siteData';
+import { ServiceSubProduct } from '../types';
 
 interface ServicesPageProps {
   selectedServiceId?: string | null;
@@ -13,6 +23,18 @@ export function ServicesPage({
   onSelectService,
   onOpenQuote,
 }: ServicesPageProps) {
+  const [previewProduct, setPreviewProduct] =
+    useState<ServiceSubProduct | null>(null);
+
+  useEffect(() => {
+    if (!previewProduct) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPreviewProduct(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [previewProduct]);
+
   const selected = selectedServiceId
     ? SERVICES_LIST.find((item) => item.id === selectedServiceId) || null
     : null;
@@ -93,14 +115,30 @@ export function ServicesPage({
                   key={product.id}
                   className="group bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all duration-200 flex flex-col"
                 >
-                  <div className="aspect-[16/10] w-full overflow-hidden bg-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewProduct(product)}
+                    aria-label={`View full preview of ${product.name}`}
+                    className={`relative w-full overflow-hidden cursor-zoom-in ${
+                      product.imageFit === 'contain'
+                        ? 'aspect-[4/3] bg-[#f5f3ef] p-2'
+                        : 'aspect-[16/10] bg-slate-100'
+                    }`}
+                  >
                     <img
                       src={product.image}
                       alt={product.name}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      className={`w-full h-full group-hover:scale-105 transition-transform duration-300 ${
+                        product.imageFit === 'contain'
+                          ? 'object-contain rounded-lg'
+                          : 'object-cover'
+                      }`}
                     />
-                  </div>
+                    <span className="absolute right-2.5 bottom-2.5 w-8 h-8 rounded-full bg-black/55 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                      <Expand className="w-4 h-4" />
+                    </span>
+                  </button>
                   <div className="p-5 flex-1 flex flex-col">
                     <h3 className="font-display font-bold text-[19px] text-[#0a2351]">
                       {product.name}
@@ -136,6 +174,60 @@ export function ServicesPage({
             })}
           </div>
         </section>
+
+        {/* Full-size preview modal for cards & designs */}
+        {previewProduct && (
+          <div
+            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+            onClick={() => setPreviewProduct(null)}
+            role="dialog"
+            aria-modal="true"
+            aria-label={previewProduct.name}
+          >
+            <div
+              className="relative max-w-3xl w-full bg-white rounded-2xl overflow-hidden shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                onClick={() => setPreviewProduct(null)}
+                aria-label="Close preview"
+                className="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center cursor-pointer transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+              <div className="bg-[#f5f3ef] flex items-center justify-center max-h-[72vh] p-4">
+                <img
+                  src={previewProduct.image}
+                  alt={previewProduct.name}
+                  referrerPolicy="no-referrer"
+                  className="max-h-[68vh] w-auto object-contain rounded-lg shadow-sm"
+                />
+              </div>
+              <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-slate-100">
+                <div>
+                  <h3 className="font-display font-bold text-[19px] text-[#0a2351]">
+                    {previewProduct.name}
+                  </h3>
+                  <p className="mt-0.5 text-[13.5px] text-slate-600">
+                    {previewProduct.spec} · {previewProduct.turnaround}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const label = `${selected.title} — ${previewProduct.name}`;
+                    setPreviewProduct(null);
+                    onOpenQuote(label);
+                  }}
+                  className="bg-[#0e5bd8] hover:bg-[#0a4ab3] text-white font-semibold text-[13.5px] px-5 py-2.5 rounded-full cursor-pointer transition-colors whitespace-nowrap"
+                >
+                  Get Quote
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
