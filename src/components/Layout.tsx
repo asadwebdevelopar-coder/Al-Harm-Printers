@@ -1,6 +1,7 @@
 import { ReactNode, useState } from 'react';
 import { ArrowRight, Heart, Mail, MapPin, Menu, Phone, X } from 'lucide-react';
-import { BRAND, HOME_SERVICES, NAV_ITEMS } from '../data/siteData';
+import { useSiteContent } from '../context/SiteContentContext';
+import { NAV_ITEMS } from '../data/siteData';
 import { PageRoute } from '../types';
 
 interface HeaderProps {
@@ -10,6 +11,10 @@ interface HeaderProps {
 }
 
 export function BrandLogo({ dark = false }: { dark?: boolean }) {
+  const { content } = useSiteContent();
+  const words = (content.brand.name || 'Al Harm Printers').trim().split(/\s+/);
+  const lastWord = words.length > 1 ? words.pop() : '';
+  const firstLine = words.join(' ');
   return (
     <span className="flex items-center gap-2.5 select-none">
       <svg
@@ -35,9 +40,13 @@ export function BrandLogo({ dark = false }: { dark?: boolean }) {
           dark ? 'text-white' : 'text-[#0a2351]'
         }`}
       >
-        Al Harm
-        <br />
-        Printers
+        {firstLine}
+        {lastWord && (
+          <>
+            <br />
+            {lastWord}
+          </>
+        )}
       </span>
     </span>
   );
@@ -230,10 +239,15 @@ export function CtaBand({ onNavigate }: CtaBandProps) {
 }
 
 interface FooterProps {
-  onNavigate: (page: PageRoute) => void;
+  onNavigate: (page: PageRoute, serviceId?: string) => void;
+  onOpenAdmin?: () => void;
 }
 
-export function Footer({ onNavigate }: FooterProps) {
+export function Footer({ onNavigate, onOpenAdmin }: FooterProps) {
+  const { content } = useSiteContent();
+  const brand = content.brand;
+  const footerServices = content.services.filter((s) => s.showOnHome !== false);
+
   const quickLinks: { label: string; page: PageRoute }[] = [
     { label: 'Home', page: 'home' },
     { label: 'Services', page: 'services' },
@@ -254,12 +268,12 @@ export function Footer({ onNavigate }: FooterProps) {
             type="button"
             onClick={() => onNavigate('home')}
             className="cursor-pointer focus:outline-none"
-            aria-label="Al Harm Printers Home"
+            aria-label={`${brand.name} Home`}
           >
             <BrandLogo dark />
           </button>
           <p className="mt-3 text-[13.5px] leading-relaxed text-slate-300 max-w-[230px]">
-            {BRAND.tagline}
+            {brand.tagline}
           </p>
         </div>
 
@@ -290,11 +304,11 @@ export function Footer({ onNavigate }: FooterProps) {
             Our Services
           </h3>
           <ul className="space-y-2">
-            {HOME_SERVICES.map((srv) => (
+            {footerServices.map((srv) => (
               <li key={srv.id}>
                 <button
                   type="button"
-                  onClick={() => onNavigate('services')}
+                  onClick={() => onNavigate('services', srv.id)}
                   className="text-[13.5px] text-slate-300 hover:text-white transition-colors cursor-pointer flex items-center gap-2"
                 >
                   <span className="text-blue-400">•</span>
@@ -313,18 +327,24 @@ export function Footer({ onNavigate }: FooterProps) {
           <ul className="space-y-3 text-[13.5px] text-slate-300">
             <li className="flex items-start gap-2.5">
               <MapPin className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
-              <span>{BRAND.address}</span>
+              <span>{brand.address}</span>
             </li>
             <li className="flex items-center gap-2.5">
               <Phone className="w-4 h-4 text-blue-400 shrink-0" />
-              <a href={BRAND.phoneHref} className="hover:text-white transition-colors tabular-nums">
-                {BRAND.phone}
+              <a
+                href={brand.phoneHref}
+                className="hover:text-white transition-colors tabular-nums"
+              >
+                {brand.phone}
               </a>
             </li>
             <li className="flex items-center gap-2.5">
               <Mail className="w-4 h-4 text-blue-400 shrink-0" />
-              <a href={BRAND.emailHref} className="hover:text-white transition-colors break-all">
-                {BRAND.email}
+              <a
+                href={brand.emailHref}
+                className="hover:text-white transition-colors break-all"
+              >
+                {brand.email}
               </a>
             </li>
           </ul>
@@ -333,9 +353,19 @@ export function Footer({ onNavigate }: FooterProps) {
 
       <div className="border-t border-white/10">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[12.5px] text-slate-300">
-          <p>{BRAND.copyright}</p>
+          <p>{brand.copyright}</p>
           <p className="inline-flex items-center gap-1.5">
-            Designed with <Heart className="w-3.5 h-3.5 text-red-500 fill-red-500" /> in Pakistan
+            Designed with{' '}
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              aria-label="Admin Login"
+              title="Admin Login"
+              className="inline-flex items-center justify-center p-0.5 rounded-full cursor-pointer transition-transform duration-150 hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+            >
+              <Heart className="w-3.5 h-3.5 text-red-500 fill-red-500" />
+            </button>{' '}
+            in Pakistan
           </p>
         </div>
       </div>

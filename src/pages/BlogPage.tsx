@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Search } from 'lucide-react';
 import { PageBanner } from '../components/Layout';
-import { BLOG_POSTS, IMAGES } from '../data/siteData';
+import { useSiteContent } from '../context/SiteContentContext';
 
 interface BlogPageProps {
   selectedPostId?: string | null;
@@ -24,15 +24,21 @@ export function BlogPage({
   onSelectPost,
   onOpenQuote,
 }: BlogPageProps) {
+  const { content } = useSiteContent();
+  const blogPosts = content.blogPosts;
   const [activeCategory, setActiveCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
+  const dynamicCategories = Array.from(
+    new Set([...BLOG_CATEGORIES, ...blogPosts.map((p) => p.category)])
+  );
+
   const selectedPost = selectedPostId
-    ? BLOG_POSTS.find((post) => post.id === selectedPostId) || null
+    ? blogPosts.find((post) => post.id === selectedPostId) || null
     : null;
 
   if (selectedPost) {
-    const relatedPosts = BLOG_POSTS.filter(
+    const relatedPosts = blogPosts.filter(
       (post) => post.id !== selectedPost.id
     ).slice(0, 3);
 
@@ -147,7 +153,7 @@ export function BlogPage({
   }
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
-  const filteredPosts = BLOG_POSTS.filter((post) => {
+  const filteredPosts = blogPosts.filter((post) => {
     const matchesCategory =
       activeCategory === 'All' || post.category === activeCategory;
     const matchesQuery =
@@ -167,7 +173,7 @@ export function BlogPage({
       <PageBanner
         title="Our Blog"
         subtitle="Printing Tips, Guides & Industry Insights"
-        image={IMAGES.brochuresCollage}
+        image={content.hero.whyChooseImage}
         imageAlt="Printed brochures, catalogs, and color guides"
       />
 
@@ -179,7 +185,7 @@ export function BlogPage({
             role="tablist"
             aria-label="Filter blog posts by category"
           >
-            {BLOG_CATEGORIES.map((category) => {
+            {dynamicCategories.map((category) => {
               const isActive = activeCategory === category;
               return (
                 <button

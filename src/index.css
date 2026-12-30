@@ -222,3 +222,234 @@
     transform: scaleX(1);
   }
 }
+
+/* Crystal Padlock → Shatter → Binary Security Shield Admin Intro */
+.lock-floor-plane {
+  transform: perspective(680px) rotateX(68deg);
+  transform-origin: center center;
+}
+
+.lock-stage-perspective {
+  perspective: 1100px;
+}
+
+.lock-spin-slow {
+  animation: lockSpinCW 12s linear infinite;
+}
+
+.lock-spin-rev {
+  animation: lockSpinCCW 8s linear infinite;
+}
+
+.lock-enter {
+  animation: lockEnter 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.lock-crack-draw {
+  stroke-dasharray: 220;
+  stroke-dashoffset: 220;
+  animation: lockCrackDraw 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.25s forwards;
+}
+
+.lock-keyhole-flash {
+  opacity: 0;
+  animation: lockKeyholeFlash 1.1s ease-out 0.35s forwards;
+}
+
+.lock-flip-out {
+  animation: lockFlipOut 0.78s cubic-bezier(0.55, 0, 0.85, 0.35) forwards;
+}
+
+.lock-shackle-open {
+  transform-origin: 72% 44%;
+  animation: lockShackleLift 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.65s forwards;
+}
+
+.lock-shield-flip-in {
+  animation: lockShieldFlipIn 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.lock-shard-burst {
+  animation: lockShardBurst 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.lock-rise-icon {
+  animation: lockRiseIcon 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.lock-circuit-pulse {
+  animation: lockCircuitPulse 2.2s ease-in-out infinite;
+}
+
+.lock-glow-cyan {
+  text-shadow: 0 0 18px rgba(34, 211, 238, 0.9), 0 0 42px rgba(14, 165, 233, 0.55);
+}
+
+.lock-ring-pulse {
+  animation: lockRingPulse 1.6s ease-out infinite;
+}
+
+.lock-shake {
+  animation: lockMicroShake 0.45s ease-in-out 0.75s;
+}
+
+@keyframes lockSpinCW {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes lockSpinCCW {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes lockEnter {
+  0% {
+    opacity: 0;
+    transform: scale(0.76) translateY(16px);
+    filter: blur(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes lockCrackDraw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes lockKeyholeFlash {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+  100% {
+    opacity: 0.25;
+    transform: scale(2.1);
+  }
+}
+
+@keyframes lockShackleLift {
+  0% {
+    transform: translateY(0) rotate(0deg);
+  }
+  100% {
+    transform: translateY(-16px) rotate(14deg);
+  }
+}
+
+@keyframes lockFlipOut {
+  0% {
+    opacity: 1;
+    transform: rotateY(0deg) scale(1);
+    filter: brightness(1);
+  }
+  65% {
+    opacity: 0.95;
+    transform: rotateY(72deg) scale(1.1);
+    filter: brightness(1.7);
+  }
+  100% {
+    opacity: 0;
+    transform: rotateY(96deg) scale(0.82);
+    filter: brightness(2.2);
+  }
+}
+
+@keyframes lockShieldFlipIn {
+  0% {
+    opacity: 0;
+    transform: rotateY(-88deg) scale(0.72);
+    filter: brightness(1.9);
+  }
+  60% {
+    opacity: 1;
+    transform: rotateY(8deg) scale(1.04);
+    filter: brightness(1.2);
+  }
+  100% {
+    opacity: 1;
+    transform: rotateY(0deg) scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes lockShardBurst {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.85);
+  }
+}
+
+@keyframes lockRiseIcon {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.7);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes lockCircuitPulse {
+  0%, 100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes lockRingPulse {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+@keyframes lockMicroShake {
+  0%, 100% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-3px, 2px);
+  }
+  40% {
+    transform: translate(3px, -2px);
+  }
+  60% {
+    transform: translate(-2px, -1px);
+  }
+  80% {
+    transform: translate(2px, 2px);
+  }
+}

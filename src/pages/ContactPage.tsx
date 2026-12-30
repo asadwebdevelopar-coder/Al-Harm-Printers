@@ -3,9 +3,11 @@ import { CheckCircle2, Mail, MapPin, Phone } from 'lucide-react';
 import { LocationMap } from '../components/LocationMap';
 import { PageBanner } from '../components/Layout';
 import { SocialIcons } from '../components/SocialIcons';
-import { BRAND, IMAGES } from '../data/siteData';
+import { useSiteContent } from '../context/SiteContentContext';
 
 export function ContactPage() {
+  const { content } = useSiteContent();
+  const brand = content.brand;
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
@@ -46,8 +48,8 @@ export function ContactPage() {
       <PageBanner
         title="Contact Us"
         subtitle="We'd Love to Hear From You"
-        image={IMAGES.printingPressShop}
-        imageAlt="Al Harm Printers printing facility in Faisalabad"
+        image={content.hero.aboutImage}
+        imageAlt={`${brand.name} printing facility in Faisalabad`}
       />
 
       <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
@@ -60,26 +62,26 @@ export function ContactPage() {
 
             <div className="mt-6 space-y-5">
               <a
-                href={BRAND.phoneHref}
+                href={brand.phoneHref}
                 className="flex items-center gap-4 group"
               >
                 <span className="w-11 h-11 rounded-full bg-[#0a2351] text-white flex items-center justify-center shrink-0 group-hover:bg-[#0e5bd8] transition-colors">
                   <Phone className="w-5 h-5" />
                 </span>
                 <span className="text-[16px] font-semibold text-[#0f172a] group-hover:text-[#0e5bd8] transition-colors tabular-nums">
-                  {BRAND.phone}
+                  {brand.phone}
                 </span>
               </a>
 
               <a
-                href={BRAND.emailHref}
+                href={brand.emailHref}
                 className="flex items-center gap-4 group"
               >
                 <span className="w-11 h-11 rounded-full bg-[#0a2351] text-white flex items-center justify-center shrink-0 group-hover:bg-[#0e5bd8] transition-colors">
                   <Mail className="w-5 h-5" />
                 </span>
                 <span className="text-[16px] font-semibold text-[#0f172a] group-hover:text-[#0e5bd8] transition-colors break-all">
-                  {BRAND.email}
+                  {brand.email}
                 </span>
               </a>
 
@@ -88,7 +90,7 @@ export function ContactPage() {
                   <MapPin className="w-5 h-5" />
                 </span>
                 <span className="text-[15.5px] font-medium text-[#1e293b] leading-snug pt-1">
-                  {BRAND.address}
+                  {brand.address}
                 </span>
               </div>
             </div>

@@ -9,7 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { PageBanner } from '../components/Layout';
-import { BRAND, IMAGES, SERVICES_LIST } from '../data/siteData';
+import { useSiteContent } from '../context/SiteContentContext';
 import { ServiceSubProduct } from '../types';
 
 interface ServicesPageProps {
@@ -23,6 +23,9 @@ export function ServicesPage({
   onSelectService,
   onOpenQuote,
 }: ServicesPageProps) {
+  const { content } = useSiteContent();
+  const brand = content.brand;
+  const servicesList = content.services;
   const [previewProduct, setPreviewProduct] =
     useState<ServiceSubProduct | null>(null);
 
@@ -36,7 +39,7 @@ export function ServicesPage({
   }, [previewProduct]);
 
   const selected = selectedServiceId
-    ? SERVICES_LIST.find((item) => item.id === selectedServiceId) || null
+    ? servicesList.find((item) => item.id === selectedServiceId) || null
     : null;
 
   if (selected) {
@@ -62,7 +65,7 @@ export function ServicesPage({
             </button>
 
             <div className="flex flex-wrap items-center gap-2">
-              {SERVICES_LIST.map((srv) => {
+              {servicesList.map((srv) => {
                 const isActive = srv.id === selected.id;
                 return (
                   <button
@@ -158,7 +161,7 @@ export function ServicesPage({
                         Get Quote
                       </button>
                       <a
-                        href={`${BRAND.whatsappHref}?text=${waText}`}
+                        href={`${brand.whatsappHref}?text=${waText}`}
                         target="_blank"
                         rel="noreferrer"
                         aria-label={`Order ${product.name} on WhatsApp`}
@@ -237,7 +240,7 @@ export function ServicesPage({
       <PageBanner
         title="Our Services"
         subtitle="Premium Printing Solutions for Your Business & Events"
-        image={IMAGES.brochuresCollage}
+        image={content.hero.whyChooseImage}
         imageAlt="Color brochures, stickers, and printing samples"
       />
 
@@ -252,7 +255,7 @@ export function ServicesPage({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {SERVICES_LIST.map((service) => (
+          {servicesList.map((service) => (
             <button
               key={service.id}
               type="button"

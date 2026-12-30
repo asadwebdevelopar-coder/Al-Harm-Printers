@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { ArrowRight, Star, ThumbsUp } from 'lucide-react';
 import { PageBanner } from '../components/Layout';
-import { IMAGES, RATING_BREAKDOWN, REVIEWS_LIST } from '../data/siteData';
+import { useSiteContent } from '../context/SiteContentContext';
+import { RATING_BREAKDOWN } from '../data/siteData';
 
 export function ReviewsPage() {
+  const { content } = useSiteContent();
+  const reviewsList = content.reviews;
   const [showAll, setShowAll] = useState(false);
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
 
-  const visibleReviews = showAll ? REVIEWS_LIST : REVIEWS_LIST.slice(0, 2);
+  const visibleReviews = showAll ? reviewsList : reviewsList.slice(0, 2);
 
   const toggleLike = (id: string) => {
     setLikedIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -18,8 +21,8 @@ export function ReviewsPage() {
       <PageBanner
         title="Customer Reviews"
         subtitle="What Our Clients Say"
-        image={IMAGES.heroPrinter}
-        imageAlt="Large format printing machine at Al Harm Printers"
+        image={content.hero.image}
+        imageAlt={`Large format printing machine at ${content.brand.name}`}
       />
 
       <section className="max-w-[1000px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">

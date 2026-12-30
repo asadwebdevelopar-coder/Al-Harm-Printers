@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { CheckCircle2, X } from 'lucide-react';
-import { BRAND, SERVICES_LIST } from '../data/siteData';
+import { useSiteContent } from '../context/SiteContentContext';
 
 interface QuoteModalProps {
   open: boolean;
@@ -9,9 +9,14 @@ interface QuoteModalProps {
 }
 
 export function QuoteModal({ open, initialService, onClose }: QuoteModalProps) {
+  const { content } = useSiteContent();
+  const brand = content.brand;
+  const servicesList = content.services;
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [service, setService] = useState(initialService || 'Flex Printing');
+  const [service, setService] = useState(
+    initialService || servicesList[0]?.title || 'Flex Printing'
+  );
   const [quantity, setQuantity] = useState('');
   const [details, setDetails] = useState('');
   const [error, setError] = useState('');
@@ -69,7 +74,7 @@ export function QuoteModal({ open, initialService, onClose }: QuoteModalProps) {
               Request a Quote
             </h2>
             <p className="text-[13.5px] text-blue-100 mt-0.5">
-              Fast pricing from {BRAND.name} in Faisalabad
+              Fast pricing from {brand.name} in Faisalabad
             </p>
           </div>
           <button
@@ -96,7 +101,7 @@ export function QuoteModal({ open, initialService, onClose }: QuoteModalProps) {
               </p>
               <div className="mt-6 flex items-center justify-center gap-3">
                 <a
-                  href={BRAND.whatsappHref}
+                  href={brand.whatsappHref}
                   target="_blank"
                   rel="noreferrer"
                   className="bg-[#25d366] hover:bg-[#1fb858] text-white font-semibold text-[14px] px-5 py-2.5 rounded-full transition-colors"
@@ -161,11 +166,11 @@ export function QuoteModal({ open, initialService, onClose }: QuoteModalProps) {
                     className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-[14px] bg-white focus:outline-none focus:border-[#0e5bd8] focus:ring-2 focus:ring-[#0e5bd8]/20"
                   >
                     {initialService &&
-                      !SERVICES_LIST.some((s) => s.title === initialService) &&
+                      !servicesList.some((s) => s.title === initialService) &&
                       initialService !== 'Labels & Tags' && (
                         <option value={initialService}>{initialService}</option>
                       )}
-                    {SERVICES_LIST.map((srv) => (
+                    {servicesList.map((srv) => (
                       <option key={srv.id} value={srv.title}>
                         {srv.title}
                       </option>

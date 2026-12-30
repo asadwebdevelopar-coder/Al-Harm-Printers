@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
+import { AdminAccessIntro } from './components/AdminAccessIntro';
+import { AdminLoginModal } from './components/AdminLoginModal';
+import { AdminPanel } from './components/AdminPanel';
 import { CtaBand, Footer, Header } from './components/Layout';
 import { LogoIntro } from './components/LogoIntro';
 import { QuoteModal } from './components/QuoteModal';
-import { BLOG_POSTS, SERVICES_LIST } from './data/siteData';
+import { SiteContentProvider, useSiteContent } from './context/SiteContentContext';
 import { AboutPage } from './pages/AboutPage';
 import { BlogPage } from './pages/BlogPage';
 import { ContactPage } from './pages/ContactPage';
@@ -11,7 +14,7 @@ import { PortfolioPage } from './pages/PortfolioPage';
 import { ProductsPage } from './pages/ProductsPage';
 import { ReviewsPage } from './pages/ReviewsPage';
 import { ServicesPage } from './pages/ServicesPage';
-import { PageRoute } from './types';
+import { BlogPost, PageRoute, ServiceItem } from './types';
 
 const VALID_PAGES: PageRoute[] = [
   'home',
@@ -24,27 +27,40 @@ const VALID_PAGES: PageRoute[] = [
   'contact',
 ];
 
-function parseHash(): {
+function parseHash(
+  services: ServiceItem[],
+  blogPosts: BlogPost[]
+): {
   page: PageRoute;
   serviceId: string | null;
   postId: string | null;
 } {
-  const raw = window.location.hash.replace('#', '').toLowerCase();
-  const [segment, sub] = raw.split('/');
+  const raw = window.location.hash.replace('#', '');
+  const lower = raw.toLowerCase();
+  const [segment, ...rest] = lower.split('/');
+  const sub = raw.split('/').slice(1).join('/');
   const page = VALID_PAGES.includes(segment as PageRoute)
     ? (segment as PageRoute)
     : 'home';
   const serviceId =
-    page === 'services' && sub && SERVICES_LIST.some((s) => s.id === sub)
-      ? sub
+    page === 'services' &&
+    sub &&
+    services.some((s) => s.id.toLowerCase() === rest.join('/'))
+      ? services.find((s) => s.id.toLowerCase() === rest.join('/'))?.id || null
       : null;
   const postId =
-    page === 'blog' && sub && BLOG_POSTS.some((p) => p.id === sub) ? sub : null;
+    page === 'blog' &&
+    sub &&
+    blogPosts.some((p) => p.id.toLowerCase() === rest.join('/'))
+      ? blogPosts.find((p) => p.id.toLowerCase() === rest.join('/'))?.id || null
+      : null;
   return { page, serviceId, postId };
 }
 
-export default function App() {
-  const initial = parseHash();
+function AppShell() {
+  const { content, isAuthenticated } = useSiteContent();
+  const initial = parseHash(content.services, content.blogPosts);
+
   const [showIntro, setShowIntro] = useState(() => {
     if (typeof window === 'undefined') return false;
     return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -58,10 +74,13 @@ export default function App() {
   );
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [quoteService, setQuoteService] = useState<string | undefined>(undefined);
+  const [adminIntroOpen, setAdminIntroOpen] = useState(false);
+  const [adminLoginOpen, setAdminLoginOpen] = useState(false);
+  const [adminPanelOpen, setAdminPanelOpen] = useState(false);
 
   useEffect(() => {
     const onHashChange = () => {
-      const next = parseHash();
+      const next = parseHash(content.services, content.blogPosts);
       setActivePage(next.page);
       setSelectedServiceId(next.serviceId);
       setSelectedPostId(next.postId);
@@ -69,7 +88,18 @@ export default function App() {
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+  }, [content.services, content.blogPosts]);
+
+  // Re-check hash once dynamic content finishes loading
+  useEffect(() => {
+    const next = parseHash(content.services, content.blogPosts);
+    if (next.page === 'services' && next.serviceId && !selectedServiceId) {
+      setSelectedServiceId(next.serviceId);
+    }
+    if (next.page === 'blog' && next.postId && !selectedPostId) {
+      setSelectedPostId(next.postId);
+    }
+  }, [content.services, content.blogPosts, selectedServiceId, selectedPostId]);
 
   const handleNavigate = (page: PageRoute, serviceId?: string) => {
     const nextServiceId = page === 'services' ? serviceId || null : null;
@@ -116,6 +146,14 @@ export default function App() {
     setQuoteOpen(true);
   };
 
+  const handleOpenAdmin = () => {
+    if (isAuthenticated) {
+      setAdminPanelOpen(true);
+    } else {
+      setAdminIntroOpen(true);
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#0f172a]">
       {showIntro && <LogoIntro onFinish={() => setShowIntro(false)} />}
@@ -155,13 +193,43 @@ export default function App() {
       </main>
 
       {activePage !== 'contact' && <CtaBand onNavigate={handleNavigate} />}
-      <Footer onNavigate={handleNavigate} />
+      <Footer onNavigate={handleNavigate} onOpenAdmin={handleOpenAdmin} />
 
       <QuoteModal
         open={quoteOpen}
         initialService={quoteService}
         onClose={() => setQuoteOpen(false)}
       />
+
+      {adminIntroOpen && (
+        <AdminAccessIntro
+          onFinish={() => {
+            setAdminIntroOpen(false);
+            setAdminLoginOpen(true);
+          }}
+        />
+      )}
+
+      <AdminLoginModal
+        open={adminLoginOpen}
+        onClose={() => setAdminLoginOpen(false)}
+        onSuccess={() => {
+          setAdminLoginOpen(false);
+          setAdminPanelOpen(true);
+        }}
+      />
+
+      {adminPanelOpen && isAuthenticated && (
+        <AdminPanel onClose={() => setAdminPanelOpen(false)} />
+      )}
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <SiteContentProvider>
+      <AppShell />
+    </SiteContentProvider>
   );
 }

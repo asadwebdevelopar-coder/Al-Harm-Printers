@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { PORTFOLIO_ITEMS } from '../data/siteData';
+import { useSiteContent } from '../context/SiteContentContext';
 import { PortfolioCategory } from '../types';
 
 interface GallerySectionProps {
@@ -30,13 +30,14 @@ export function GallerySection({
   onOpenQuote,
   tinted = false,
 }: GallerySectionProps) {
+  const { content } = useSiteContent();
   const [activeCategory, setActiveCategory] = useState<PortfolioCategory>('All');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const filteredItems =
     activeCategory === 'All'
-      ? PORTFOLIO_ITEMS
-      : PORTFOLIO_ITEMS.filter((item) => item.category === activeCategory);
+      ? content.portfolio
+      : content.portfolio.filter((item) => item.category === activeCategory);
 
   const visibleItems =
     activeCategory === 'All' && limit

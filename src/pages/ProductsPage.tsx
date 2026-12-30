@@ -1,18 +1,19 @@
 import { ArrowRight } from 'lucide-react';
 import { PageBanner } from '../components/Layout';
-import { IMAGES, PRODUCTS_LIST } from '../data/siteData';
+import { useSiteContent } from '../context/SiteContentContext';
 
 interface ProductsPageProps {
   onOpenQuote: (subject?: string) => void;
 }
 
 export function ProductsPage({ onOpenQuote }: ProductsPageProps) {
+  const { content } = useSiteContent();
   return (
     <div className="bg-white">
       <PageBanner
         title="Our Products"
         subtitle="Explore Our Premium Printing Products"
-        image={IMAGES.brochuresCollage}
+        image={content.hero.whyChooseImage}
         imageAlt="Collection of colorful printed brochures, stickers, and cards"
       />
 
@@ -27,7 +28,7 @@ export function ProductsPage({ onOpenQuote }: ProductsPageProps) {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {PRODUCTS_LIST.map((product) => (
+          {content.products.map((product) => (
             <button
               key={product.id}
               type="button"

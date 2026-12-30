@@ -11,12 +11,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { GallerySection } from '../components/GallerySection';
-import {
-  HOME_SERVICES,
-  IMAGES,
-  REVIEWS_LIST,
-  WHY_CHOOSE_POINTS,
-} from '../data/siteData';
+import { useSiteContent } from '../context/SiteContentContext';
 import { PageRoute } from '../types';
 
 interface HomePageProps {
@@ -32,15 +27,24 @@ const TRUST_ITEMS = [
 ];
 
 export function HomePage({ onNavigate, onOpenQuote }: HomePageProps) {
+  const { content } = useSiteContent();
   const [reviewIndex, setReviewIndex] = useState(0);
-  const currentReview = REVIEWS_LIST[reviewIndex];
+
+  const hero = content.hero;
+  const homeServices = content.services.filter((s) => s.showOnHome !== false);
+  const reviews = content.reviews;
+  const safeIndex = reviews.length > 0 ? reviewIndex % reviews.length : 0;
+  const currentReview = reviews[safeIndex];
+  const visibleCustomSections = content.customSections.filter((s) => s.enabled);
 
   const handlePrev = () => {
-    setReviewIndex((prev) => (prev - 1 + REVIEWS_LIST.length) % REVIEWS_LIST.length);
+    if (reviews.length === 0) return;
+    setReviewIndex((prev) => (prev - 1 + reviews.length) % reviews.length);
   };
 
   const handleNext = () => {
-    setReviewIndex((prev) => (prev + 1) % REVIEWS_LIST.length);
+    if (reviews.length === 0) return;
+    setReviewIndex((prev) => (prev + 1) % reviews.length);
   };
 
   return (
@@ -50,7 +54,7 @@ export function HomePage({ onNavigate, onOpenQuote }: HomePageProps) {
         {/* Right hero printer photo seamlessly blended edge-to-edge */}
         <div className="hidden lg:block absolute inset-y-0 right-0 w-[56%] pointer-events-none">
           <img
-            src={IMAGES.heroPrinter}
+            src={hero.image}
             alt="Large format printing machine producing vibrant color print"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover object-center hero-mask"
@@ -60,15 +64,20 @@ export function HomePage({ onNavigate, onOpenQuote }: HomePageProps) {
         <div className="relative max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 items-center gap-6 min-h-[380px] md:min-h-[450px]">
           <div className="lg:col-span-6 py-12 lg:py-16 z-10">
             <h1 className="font-display font-extrabold text-[40px] sm:text-[50px] lg:text-[56px] leading-[1.06] tracking-tight text-[#0f172a]">
-              Professional
+              {hero.titleLine1}
               <br />
-              <span className="text-[#0e5bd8]">Printing</span> Services
+              <span className="text-[#0e5bd8]">{hero.titleHighlight}</span>{' '}
+              {hero.titleLine2}
             </h1>
 
             <p className="mt-5 text-[16px] sm:text-[18px] leading-relaxed text-[#1e293b] font-medium max-w-md">
-              High Quality Printing <span className="text-[#0e5bd8] mx-1">•</span> Affordable Rates
-              <br />
-              On Time Delivery
+              {hero.subtitleLine1}
+              {hero.subtitleLine2 && (
+                <>
+                  <br />
+                  {hero.subtitleLine2}
+                </>
+              )}
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3.5">
@@ -93,7 +102,7 @@ export function HomePage({ onNavigate, onOpenQuote }: HomePageProps) {
           <div className="lg:hidden pb-6">
             <div className="rounded-2xl overflow-hidden shadow-md">
               <img
-                src={IMAGES.heroPrinter}
+                src={hero.image}
                 alt="Large format printing machine producing vibrant color print"
                 referrerPolicy="no-referrer"
                 className="w-full h-[240px] sm:h-[320px] object-cover object-center"
@@ -127,7 +136,7 @@ export function HomePage({ onNavigate, onOpenQuote }: HomePageProps) {
         </div>
       </section>
 
-      {/* OUR SERVICES (5 CARDS) */}
+      {/* OUR SERVICES */}
       <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14">
         <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div className="sm:mx-auto text-left sm:text-center">
@@ -149,7 +158,7 @@ export function HomePage({ onNavigate, onOpenQuote }: HomePageProps) {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
-          {HOME_SERVICES.map((service) => (
+          {homeServices.map((service) => (
             <button
               key={service.id}
               type="button"
@@ -187,7 +196,7 @@ export function HomePage({ onNavigate, onOpenQuote }: HomePageProps) {
         {/* Right flat-lay collage seamlessly blended edge-to-edge */}
         <div className="hidden lg:block absolute inset-y-0 right-0 w-[56%] pointer-events-none">
           <img
-            src={IMAGES.brochuresCollage}
+            src={hero.whyChooseImage}
             alt="Assorted printed business cards, brochures, stickers, and hang tags"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover object-center why-choose-mask"
@@ -197,11 +206,14 @@ export function HomePage({ onNavigate, onOpenQuote }: HomePageProps) {
         <div className="relative max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 items-center gap-6 min-h-[340px]">
           <div className="lg:col-span-5 py-12 lg:py-16 z-10">
             <h2 className="font-display font-bold text-[28px] sm:text-[34px] leading-tight tracking-tight text-white">
-              Why Choose Al Harm Printers?
+              {hero.whyChooseTitle}
             </h2>
             <ul className="mt-6 space-y-3.5">
-              {WHY_CHOOSE_POINTS.map((point) => (
-                <li key={point} className="flex items-center gap-3 text-[16px] sm:text-[17px] font-medium text-white">
+              {content.whyChoosePoints.map((point) => (
+                <li
+                  key={point}
+                  className="flex items-center gap-3 text-[16px] sm:text-[17px] font-medium text-white"
+                >
                   <CheckCircle2 className="w-5.5 h-5.5 text-[#3b9bff] shrink-0 fill-white/10" />
                   <span>{point}</span>
                 </li>
@@ -212,7 +224,7 @@ export function HomePage({ onNavigate, onOpenQuote }: HomePageProps) {
           <div className="lg:hidden pb-8">
             <div className="rounded-2xl overflow-hidden shadow-lg">
               <img
-                src={IMAGES.brochuresCollage}
+                src={hero.whyChooseImage}
                 alt="Assorted printed business cards, brochures, stickers, and hang tags"
                 referrerPolicy="no-referrer"
                 className="w-full h-[240px] sm:h-[300px] object-cover object-center"
@@ -233,90 +245,176 @@ export function HomePage({ onNavigate, onOpenQuote }: HomePageProps) {
         tinted
       />
 
+      {/* CUSTOM ADMIN-ADDED SECTIONS */}
+      {visibleCustomSections.map((sec) => {
+        const isDark = sec.theme === 'dark';
+        const isTinted = sec.theme === 'tinted';
+        const bgClass = isDark
+          ? 'bg-[#06285c] text-white'
+          : isTinted
+          ? 'bg-[#f3f7fe] text-[#0f172a] border-y border-blue-100'
+          : 'bg-white text-[#0f172a] border-y border-slate-100';
+        const titleClass = isDark ? 'text-white' : 'text-[#0a2351]';
+        const subClass = isDark ? 'text-blue-200' : 'text-[#0e5bd8]';
+        const bodyClass = isDark ? 'text-blue-50/90' : 'text-slate-700';
+        const hasImage = Boolean(sec.image);
+
+        return (
+          <section key={sec.id} className={bgClass}>
+            <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+              <div
+                className={
+                  hasImage
+                    ? 'grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center'
+                    : 'max-w-3xl mx-auto text-center'
+                }
+              >
+                <div className={hasImage ? 'lg:col-span-6' : ''}>
+                  {sec.subtitle && (
+                    <p
+                      className={`text-[13.5px] font-semibold uppercase tracking-wide ${subClass}`}
+                    >
+                      {sec.subtitle}
+                    </p>
+                  )}
+                  <h2
+                    className={`mt-1.5 font-display font-bold text-[28px] sm:text-[34px] leading-tight tracking-tight ${titleClass}`}
+                  >
+                    {sec.title}
+                  </h2>
+                  {sec.body && (
+                    <p
+                      className={`mt-3 text-[15.5px] leading-relaxed whitespace-pre-line ${bodyClass}`}
+                    >
+                      {sec.body}
+                    </p>
+                  )}
+                  {sec.buttonLabel && (
+                    <div className="mt-6">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onNavigate(sec.buttonTarget || 'contact')
+                        }
+                        className={`inline-flex items-center gap-2 font-semibold text-[14.5px] px-6 py-3 rounded-full cursor-pointer transition-colors ${
+                          isDark
+                            ? 'bg-white text-[#0a2351] hover:bg-blue-50'
+                            : 'bg-[#0e5bd8] text-white hover:bg-[#0a4ab3]'
+                        }`}
+                      >
+                        {sec.buttonLabel}
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {hasImage && (
+                  <div className="lg:col-span-6">
+                    <div className="rounded-2xl overflow-hidden shadow-md border border-black/5 bg-slate-100">
+                      <img
+                        src={sec.image}
+                        alt={sec.title}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-[260px] sm:h-[340px] object-cover object-center"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+        );
+      })}
+
       {/* CUSTOMER REVIEWS (HOME) */}
-      <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14">
-        <div className="text-center mb-8">
-          <h2 className="font-display font-bold text-[30px] sm:text-[34px] text-[#0a2351] tracking-tight">
-            Customer Reviews
-          </h2>
-          <p className="mt-1 text-[15px] text-slate-600">What Our Clients Say</p>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-          {/* Left Rating Card */}
-          <div className="lg:col-span-4 bg-white border border-slate-200/80 rounded-2xl shadow-sm p-6 flex flex-col items-center justify-center text-center">
-            <div className="flex items-center gap-2.5">
-              <span className="w-9 h-9 rounded-full bg-[#fff8e6] flex items-center justify-center">
-                <Star className="w-6 h-6 text-[#f5a623] fill-[#f5a623]" />
-              </span>
-              <span className="font-display font-extrabold text-[40px] leading-none text-[#0f172a] tabular-nums">
-                5.0
-              </span>
-            </div>
-            <div className="mt-3 flex items-center gap-1">
-              {[0, 1, 2, 3, 4].map((idx) => (
-                <Star
-                  key={idx}
-                  className="w-5 h-5 text-[#f5a623] fill-[#f5a623]"
-                />
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('reviews')}
-              className="mt-2.5 text-[13.5px] font-semibold text-[#0e5bd8] hover:underline cursor-pointer tabular-nums"
-            >
-              161 Reviews
-            </button>
+      {currentReview && (
+        <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14">
+          <div className="text-center mb-8">
+            <h2 className="font-display font-bold text-[30px] sm:text-[34px] text-[#0a2351] tracking-tight">
+              Customer Reviews
+            </h2>
+            <p className="mt-1 text-[15px] text-slate-600">
+              What Our Clients Say
+            </p>
           </div>
 
-          {/* Right Testimonial Slider Card */}
-          <div className="lg:col-span-8 bg-white border border-slate-200/80 rounded-2xl shadow-sm p-6 sm:p-7 flex flex-col sm:flex-row items-center gap-5 sm:gap-6">
-            <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-slate-100 shrink-0 bg-[#eef5ff] flex items-center justify-center">
-              {currentReview.avatar ? (
-                <img
-                  src={currentReview.avatar}
-                  alt={currentReview.name}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <span className="font-display font-bold text-[22px] text-[#0e5bd8]">
-                  {currentReview.initials}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            {/* Left Rating Card */}
+            <div className="lg:col-span-4 bg-white border border-slate-200/80 rounded-2xl shadow-sm p-6 flex flex-col items-center justify-center text-center">
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-full bg-[#fff8e6] flex items-center justify-center">
+                  <Star className="w-6 h-6 text-[#f5a623] fill-[#f5a623]" />
                 </span>
-              )}
-            </div>
-
-            <div className="flex-1 text-center sm:text-left">
-              <p className="text-[15.5px] sm:text-[16.5px] leading-relaxed text-[#1e293b]">
-                {currentReview.text}
-              </p>
-              <p className="mt-2.5 font-display font-bold text-[15px] text-[#0a2351]">
-                {currentReview.name}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
+                <span className="font-display font-extrabold text-[40px] leading-none text-[#0f172a] tabular-nums">
+                  5.0
+                </span>
+              </div>
+              <div className="mt-3 flex items-center gap-1">
+                {[0, 1, 2, 3, 4].map((idx) => (
+                  <Star
+                    key={idx}
+                    className="w-5 h-5 text-[#f5a623] fill-[#f5a623]"
+                  />
+                ))}
+              </div>
               <button
                 type="button"
-                onClick={handlePrev}
-                aria-label="Previous review"
-                className="w-9 h-9 rounded-full border border-slate-200 text-[#0e5bd8] hover:bg-[#0e5bd8] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+                onClick={() => onNavigate('reviews')}
+                className="mt-2.5 text-[13.5px] font-semibold text-[#0e5bd8] hover:underline cursor-pointer tabular-nums"
               >
-                <ChevronLeft className="w-4.5 h-4.5" />
+                161 Reviews
               </button>
-              <button
-                type="button"
-                onClick={handleNext}
-                aria-label="Next review"
-                className="w-9 h-9 rounded-full border border-slate-200 text-[#0e5bd8] hover:bg-[#0e5bd8] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
-              >
-                <ChevronRight className="w-4.5 h-4.5" />
-              </button>
+            </div>
+
+            {/* Right Testimonial Slider Card */}
+            <div className="lg:col-span-8 bg-white border border-slate-200/80 rounded-2xl shadow-sm p-6 sm:p-7 flex flex-col sm:flex-row items-center gap-5 sm:gap-6">
+              <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-slate-100 shrink-0 bg-[#eef5ff] flex items-center justify-center">
+                {currentReview.avatar ? (
+                  <img
+                    src={currentReview.avatar}
+                    alt={currentReview.name}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span className="font-display font-bold text-[22px] text-[#0e5bd8]">
+                    {currentReview.initials}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex-1 text-center sm:text-left">
+                <p className="text-[15.5px] sm:text-[16.5px] leading-relaxed text-[#1e293b]">
+                  {currentReview.text}
+                </p>
+                <p className="mt-2.5 font-display font-bold text-[15px] text-[#0a2351]">
+                  {currentReview.name}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handlePrev}
+                  aria-label="Previous review"
+                  className="w-9 h-9 rounded-full border border-slate-200 text-[#0e5bd8] hover:bg-[#0e5bd8] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <ChevronLeft className="w-4.5 h-4.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  aria-label="Next review"
+                  className="w-9 h-9 rounded-full border border-slate-200 text-[#0e5bd8] hover:bg-[#0e5bd8] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <ChevronRight className="w-4.5 h-4.5" />
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 }

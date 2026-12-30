@@ -32,6 +32,7 @@ export interface ServiceItem {
   details: string[];
   turnaround: string;
   subProducts: ServiceSubProduct[];
+  showOnHome?: boolean;
 }
 
 export interface ProductItem {
@@ -80,5 +81,57 @@ export interface BlogPost {
   author: string;
   image: string;
   content: string[];
+}
+
+export interface BrandInfo {
+  name: string;
+  tagline: string;
+  phone: string;
+  phoneHref: string;
+  whatsappHref: string;
+  email: string;
+  emailHref: string;
+  address: string;
+  copyright: string;
+}
+
+export interface HomeHeroInfo {
+  titleLine1: string;
+  titleHighlight: string;
+  titleLine2: string;
+  subtitleLine1: string;
+  subtitleLine2: string;
+  image: string;
+  whyChooseTitle: string;
+  whyChooseImage: string;
+  aboutSummary: string;
+  aboutImage: string;
+  mission: string;
+  vision: string;
+}
+
+export interface CustomSectionItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  body: string;
+  image?: string;
+  buttonLabel?: string;
+  buttonTarget?: PageRoute;
+  theme: 'light' | 'tinted' | 'dark';
+  enabled: boolean;
+}
+
+export interface SiteContent {
+  brand: BrandInfo;
+  hero: HomeHeroInfo;
+  whyChoosePoints: string[];
+  aboutHighlights: string[];
+  services: ServiceItem[];
+  products: ProductItem[];
+  portfolio: PortfolioItem[];
+  blogPosts: BlogPost[];
+  reviews: ReviewItem[];
+  customSections: CustomSectionItem[];
 }
 
