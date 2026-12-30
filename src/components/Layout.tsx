@@ -361,7 +361,7 @@ export function Footer({ onNavigate, onOpenAdmin }: FooterProps) {
               onClick={onOpenAdmin}
               aria-label="Admin Login"
               title="Admin Login"
-              className="inline-flex items-center justify-center p-0.5 rounded-full cursor-pointer transition-transform duration-150 hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+              className="inline-flex items-center justify-center p-1.5 -m-1 rounded-full cursor-pointer transition-transform duration-150 hover:scale-125 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
             >
               <Heart className="w-3.5 h-3.5 text-red-500 fill-red-500" />
             </button>{' '}

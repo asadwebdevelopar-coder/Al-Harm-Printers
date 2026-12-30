@@ -52,9 +52,13 @@ export function AdminLoginModal({
       .then((res) => {
         if (active) setStatus(res);
       })
-      .catch(() => {
+      .catch((err) => {
         if (active) {
-          setError('Could not connect to admin server. Please try again.');
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Could not connect to admin server. Please try again.'
+          );
         }
       })
       .finally(() => {
@@ -78,6 +82,7 @@ export function AdminLoginModal({
   if (!open) return null;
 
   const isSetupMode = status?.mode === 'unclaimed';
+  const isUnconfiguredMode = status?.mode === 'unconfigured';
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -344,6 +349,17 @@ export function AdminLoginModal({
                   <div className="rounded-2xl bg-[#faf0ff] border border-fuchsia-200/80 px-4 py-2.5 text-[12.5px] text-[#581c87] leading-snug text-center">
                     Only this exact email and password will be allowed to sign
                     in to your Admin Panel.
+                  </div>
+                )}
+
+                {isUnconfiguredMode && (
+                  <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-2.5 text-[12.5px] text-amber-900 leading-snug text-center">
+                    Admin login is not configured on this Vercel site yet. Add{' '}
+                    <span className="font-mono font-semibold">ADMIN_EMAIL</span>{' '}
+                    and{' '}
+                    <span className="font-mono font-semibold">ADMIN_PASSWORD</span>{' '}
+                    in Vercel Project Settings → Environment Variables, then
+                    redeploy.
                   </div>
                 )}
 

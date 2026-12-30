@@ -150,7 +150,7 @@ function ImageField({
 }
 
 export function AdminPanel({ onClose }: AdminPanelProps) {
-  const { content, adminEmail, saveContent, uploadImage, logout } =
+  const { content, adminEmail, storageMode, saveContent, uploadImage, logout } =
     useSiteContent();
   const [draft, setDraft] = useState<SiteContent>(() => cloneContent(content));
   const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
@@ -508,6 +508,16 @@ export function AdminPanel({ onClose }: AdminPanelProps) {
           </button>
         </div>
       </header>
+
+      {storageMode === 'ephemeral' && (
+        <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2 text-[12.5px] text-amber-900 text-center shrink-0">
+          Vercel temporary mode: edits show in this browser right away, but to
+          save them permanently for all visitors, connect{' '}
+          <span className="font-mono font-semibold">KV_REST_API_URL</span> &amp;{' '}
+          <span className="font-mono font-semibold">KV_REST_API_TOKEN</span>{' '}
+          (Upstash / Vercel KV) in Vercel Environment Variables and redeploy.
+        </div>
+      )}
 
       {/* Toast notification */}
       {toast && (

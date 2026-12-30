@@ -10,9 +10,12 @@ import {
 import { DEFAULT_SITE_CONTENT } from '../data/siteData';
 import { SiteContent } from '../types';
 
+export type StorageMode = 'disk' | 'kv' | 'ephemeral';
+
 export interface AdminStatus {
   configured: boolean;
-  mode: 'env' | 'claimed' | 'unclaimed';
+  mode: 'env' | 'claimed' | 'unclaimed' | 'unconfigured';
+  storage?: StorageMode;
 }
 
 interface SiteContentContextValue {
@@ -20,6 +23,7 @@ interface SiteContentContextValue {
   loading: boolean;
   authToken: string | null;
   adminEmail: string | null;
+  storageMode: StorageMode;
   isAuthenticated: boolean;
   refreshContent: () => Promise<void>;
   fetchAdminStatus: () => Promise<AdminStatus>;
@@ -31,6 +35,18 @@ interface SiteContentContextValue {
 }
 
 const SiteContentContext = createContext<SiteContentContextValue | null>(null);
+
+async function parseJsonResponse<T>(res: Response): Promise<T | null> {
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    return null;
+  }
+  try {
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
 
 function mergeContent(raw: Partial<SiteContent> | null | undefined): SiteContent {
   if (!raw || typeof raw !== 'object') {
@@ -85,16 +101,22 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
   // Session token is held strictly in React state memory (never localStorage/sessionStorage).
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
+  const [storageMode, setStorageMode] = useState<StorageMode>('disk');
 
   const refreshContent = useCallback(async () => {
     try {
       const res = await fetch('/api/content', { cache: 'no-store' });
       if (!res.ok) return;
-      const data = (await res.json()) as { content?: Partial<SiteContent> | null };
+      const data = await parseJsonResponse<{
+        content?: Partial<SiteContent> | null;
+        storage?: StorageMode;
+      }>(res);
+      if (!data) return;
+      if (data.storage) {
+        setStorageMode(data.storage);
+      }
       if (data.content) {
         setContent(mergeContent(data.content));
-      } else {
-        setContent(DEFAULT_SITE_CONTENT);
       }
     } catch {
       // Keep default bundled content if API is unavailable.
@@ -116,10 +138,16 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
 
   const fetchAdminStatus = useCallback(async (): Promise<AdminStatus> => {
     const res = await fetch('/api/admin/status', { cache: 'no-store' });
-    if (!res.ok) {
-      throw new Error('Could not check admin status.');
+    const data = await parseJsonResponse<AdminStatus>(res);
+    if (!res.ok || !data) {
+      throw new Error(
+        'Admin API is not running on this deployment. Make sure vercel.json and api/index.ts are deployed.'
+      );
     }
-    return (await res.json()) as AdminStatus;
+    if (data.storage) {
+      setStorageMode(data.storage);
+    }
+    return data;
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
@@ -128,13 +156,22 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
-    const data = (await res.json().catch(() => ({}))) as {
+    const data = await parseJsonResponse<{
       token?: string;
       email?: string;
+      storage?: StorageMode;
       error?: string;
-    };
+    }>(res);
+    if (!data) {
+      throw new Error(
+        'Admin server endpoint is missing on this deployment. Please redeploy with the updated api/index.ts and vercel.json.'
+      );
+    }
     if (!res.ok || !data.token) {
       throw new Error(data.error || 'Invalid email or password.');
+    }
+    if (data.storage) {
+      setStorageMode(data.storage);
     }
     setAuthToken(data.token);
     setAdminEmail(data.email || email.trim().toLowerCase());
@@ -146,11 +183,16 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
-    const data = (await res.json().catch(() => ({}))) as {
+    const data = await parseJsonResponse<{
       token?: string;
       email?: string;
       error?: string;
-    };
+    }>(res);
+    if (!data) {
+      throw new Error(
+        'Admin server endpoint is missing on this deployment. Set ADMIN_EMAIL and ADMIN_PASSWORD in Vercel Environment Variables.'
+      );
+    }
     if (!res.ok || !data.token) {
       throw new Error(data.error || 'Could not create admin account.');
     }
@@ -186,17 +228,24 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
         },
         body: JSON.stringify({ content: next }),
       });
-      const data = (await res.json().catch(() => ({}))) as {
+      const data = await parseJsonResponse<{
         content?: Partial<SiteContent>;
+        storage?: StorageMode;
         error?: string;
-      };
+      }>(res);
       if (res.status === 401) {
         setAuthToken(null);
         setAdminEmail(null);
-        throw new Error(data.error || 'Session expired. Please sign in again.');
+        throw new Error(data?.error || 'Session expired. Please sign in again.');
+      }
+      if (!data) {
+        throw new Error('Admin save API is unavailable on this deployment.');
       }
       if (!res.ok || !data.content) {
         throw new Error(data.error || 'Failed to save changes.');
+      }
+      if (data.storage) {
+        setStorageMode(data.storage);
       }
       const merged = mergeContent(data.content);
       setContent(merged);
@@ -219,14 +268,17 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
         },
         body: JSON.stringify({ dataUrl }),
       });
-      const data = (await res.json().catch(() => ({}))) as {
+      const data = await parseJsonResponse<{
         url?: string;
         error?: string;
-      };
+      }>(res);
       if (res.status === 401) {
         setAuthToken(null);
         setAdminEmail(null);
-        throw new Error(data.error || 'Session expired. Please sign in again.');
+        throw new Error(data?.error || 'Session expired. Please sign in again.');
+      }
+      if (!data) {
+        throw new Error('Image upload API is unavailable on this deployment.');
       }
       if (!res.ok || !data.url) {
         throw new Error(data.error || 'Failed to upload image.');
@@ -242,6 +294,7 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       loading,
       authToken,
       adminEmail,
+      storageMode,
       isAuthenticated: Boolean(authToken),
       refreshContent,
       fetchAdminStatus,
@@ -256,6 +309,7 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       loading,
       authToken,
       adminEmail,
+      storageMode,
       refreshContent,
       fetchAdminStatus,
       login,
