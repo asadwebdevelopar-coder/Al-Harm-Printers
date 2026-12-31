@@ -84,9 +84,31 @@ export function AdminLoginModal({
   const isSetupMode = status?.mode === 'unclaimed';
   const isUnconfiguredMode = status?.mode === 'unconfigured';
 
+  const recheckStatus = async () => {
+    setChecking(true);
+    setError('');
+    try {
+      const next = await fetchAdminStatus();
+      setStatus(next);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not connect to admin server. Please try again.'
+      );
+    } finally {
+      setChecking(false);
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+
+    if (isUnconfiguredMode) {
+      await recheckStatus();
+      return;
+    }
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !password) {
@@ -353,17 +375,49 @@ export function AdminLoginModal({
                 )}
 
                 {isUnconfiguredMode && (
-                  <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-2.5 text-[12.5px] text-amber-900 leading-snug text-center">
-                    Admin login is not configured on this Vercel site yet. Add{' '}
-                    <span className="font-mono font-semibold">ADMIN_EMAIL</span>{' '}
-                    and{' '}
-                    <span className="font-mono font-semibold">ADMIN_PASSWORD</span>{' '}
-                    in Vercel Project Settings → Environment Variables, then
-                    redeploy.
+                  <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-[12.5px] text-amber-900 leading-snug space-y-2">
+                    <p className="font-semibold text-center">
+                      Vercel Environment Variables Needed
+                    </p>
+                    <div className="grid grid-cols-2 gap-2 text-[11.5px] font-mono">
+                      <div
+                        className={`rounded-lg px-2.5 py-1.5 text-center border ${
+                          status?.hasEmail
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                            : 'bg-rose-50 border-rose-200 text-rose-700'
+                        }`}
+                      >
+                        ADMIN_EMAIL: {status?.hasEmail ? 'Found' : 'Missing'}
+                      </div>
+                      <div
+                        className={`rounded-lg px-2.5 py-1.5 text-center border ${
+                          status?.hasPassword
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                            : 'bg-rose-50 border-rose-200 text-rose-700'
+                        }`}
+                      >
+                        ADMIN_PASSWORD:{' '}
+                        {status?.hasPassword ? 'Found' : 'Missing'}
+                      </div>
+                    </div>
+                    <p className="text-center text-[11.5px] text-amber-800">
+                      Make sure <strong>Production</strong> is selected in
+                      Vercel → Settings → Environment Variables, then click{' '}
+                      <strong>Deployments → Redeploy</strong>.
+                    </p>
+                    <div className="text-center pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => void recheckStatus()}
+                        className="text-[12px] font-semibold text-amber-900 underline hover:text-[#ec00b8] cursor-pointer"
+                      >
+                        Recheck Status
+                      </button>
+                    </div>
                   </div>
                 )}
 
-                {error && (
+                {error && !isUnconfiguredMode && (
                   <p className="text-[13px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-2xl px-4 py-2.5 text-center">
                     {error}
                   </p>

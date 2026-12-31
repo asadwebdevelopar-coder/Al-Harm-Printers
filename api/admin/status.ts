@@ -2,6 +2,7 @@ import {
   ApiRequest,
   ApiResponse,
   getEnvAuth,
+  getEnvDiagnostics,
   getStorageMode,
   sendJson,
 } from '../_lib.js';
@@ -15,8 +16,21 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
   const envAuth = getEnvAuth();
   const storage = getStorageMode();
   if (!envAuth) {
-    sendJson(res, 200, { configured: false, mode: 'unconfigured', storage });
+    const diag = getEnvDiagnostics();
+    sendJson(res, 200, {
+      configured: false,
+      mode: 'unconfigured',
+      storage,
+      hasEmail: diag.hasEmail,
+      hasPassword: diag.hasPassword,
+    });
     return;
   }
-  sendJson(res, 200, { configured: true, mode: 'env', storage });
+  sendJson(res, 200, {
+    configured: true,
+    mode: 'env',
+    storage,
+    hasEmail: true,
+    hasPassword: true,
+  });
 }

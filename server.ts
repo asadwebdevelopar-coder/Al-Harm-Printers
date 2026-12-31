@@ -82,12 +82,25 @@ function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 200;
 }
 
+function readEnvValue(names: string[]): string {
+  const lowerSet = new Set(names.map((n) => n.toLowerCase()));
+  for (const name of names) {
+    const direct = process.env[name];
+    if (typeof direct === 'string' && direct.trim()) {
+      return direct.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+    }
+  }
+  for (const [key, val] of Object.entries(process.env)) {
+    if (lowerSet.has(key.toLowerCase()) && typeof val === 'string' && val.trim()) {
+      return val.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+    }
+  }
+  return '';
+}
+
 function getEnvAuth(): { email: string; password: string } | null {
-  const email = normalizeEmail(process.env.ADMIN_EMAIL);
-  const password =
-    typeof process.env.ADMIN_PASSWORD === 'string'
-      ? process.env.ADMIN_PASSWORD.trim()
-      : '';
+  const email = normalizeEmail(readEnvValue(['ADMIN_EMAIL', 'ADMIN_MAIL']));
+  const password = readEnvValue(['ADMIN_PASSWORD', 'ADMIN_PASS']);
   if (email && password) {
     return { email, password };
   }

@@ -67,13 +67,37 @@ export function normalizeEmail(value: unknown): string {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
 
+function readEnvValue(names: string[]): string {
+  const lowerSet = new Set(names.map((n) => n.toLowerCase()));
+  for (const name of names) {
+    const direct = process.env[name];
+    if (typeof direct === 'string' && direct.trim()) {
+      return direct.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+    }
+  }
+  for (const [key, val] of Object.entries(process.env)) {
+    if (lowerSet.has(key.toLowerCase()) && typeof val === 'string' && val.trim()) {
+      return val.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+    }
+  }
+  return '';
+}
+
+export function getEnvDiagnostics(): {
+  hasEmail: boolean;
+  hasPassword: boolean;
+} {
+  return {
+    hasEmail: Boolean(
+      normalizeEmail(readEnvValue(['ADMIN_EMAIL', 'ADMIN_MAIL']))
+    ),
+    hasPassword: Boolean(readEnvValue(['ADMIN_PASSWORD', 'ADMIN_PASS'])),
+  };
+}
+
 export function getEnvAuth(): { email: string; password: string } | null {
-  const email = normalizeEmail(process.env.ADMIN_EMAIL);
-  const rawPassword =
-    typeof process.env.ADMIN_PASSWORD === 'string'
-      ? process.env.ADMIN_PASSWORD
-      : '';
-  const password = rawPassword.trim();
+  const email = normalizeEmail(readEnvValue(['ADMIN_EMAIL', 'ADMIN_MAIL']));
+  const password = readEnvValue(['ADMIN_PASSWORD', 'ADMIN_PASS']);
   if (email && password) {
     return { email, password };
   }

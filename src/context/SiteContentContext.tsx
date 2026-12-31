@@ -16,6 +16,8 @@ export interface AdminStatus {
   configured: boolean;
   mode: 'env' | 'claimed' | 'unclaimed' | 'unconfigured';
   storage?: StorageMode;
+  hasEmail?: boolean;
+  hasPassword?: boolean;
 }
 
 interface SiteContentContextValue {
