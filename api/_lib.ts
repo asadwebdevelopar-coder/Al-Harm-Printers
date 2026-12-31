@@ -1,9 +1,18 @@
-import express from 'express';
-import type { Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+
+export interface ApiRequest extends IncomingMessage {
+  body?: unknown;
+  query?: Record<string, string | string[] | undefined>;
+}
+
+export interface ApiResponse extends ServerResponse {
+  status?: (code: number) => ApiResponse;
+  json?: (data: unknown) => ApiResponse;
+}
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
-const MAX_UPLOAD_BYTES = 1.5 * 1024 * 1024; // 1.5 MB for serverless responses / KV storage
+export const MAX_UPLOAD_BYTES = 1.5 * 1024 * 1024; // 1.5 MB for serverless/KV
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_MAX_ATTEMPTS = 15;
 const KV_CONTENT_KEY = 'alharm_site_content';
@@ -15,7 +24,7 @@ interface RateBucket {
 
 const rateBuckets = new Map<string, RateBucket>();
 
-const ALLOWED_IMAGE_TYPES = new Set([
+export const ALLOWED_IMAGE_TYPES = new Set([
   'image/png',
   'image/jpeg',
   'image/webp',
@@ -42,23 +51,36 @@ const VALID_PORTFOLIO_CATEGORIES = new Set([
 
 const VALID_THEMES = new Set(['light', 'tinted', 'dark']);
 
-function normalizeEmail(value: unknown): string {
+export function sendJson(
+  res: ApiResponse,
+  statusCode: number,
+  data: unknown
+): void {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.statusCode = statusCode;
+  res.end(JSON.stringify(data));
+}
+
+export function normalizeEmail(value: unknown): string {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
 
-function getEnvAuth(): { email: string; password: string } | null {
+export function getEnvAuth(): { email: string; password: string } | null {
   const email = normalizeEmail(process.env.ADMIN_EMAIL);
-  const password =
+  const rawPassword =
     typeof process.env.ADMIN_PASSWORD === 'string'
       ? process.env.ADMIN_PASSWORD
       : '';
+  const password = rawPassword.trim();
   if (email && password) {
     return { email, password };
   }
   return null;
 }
 
-function getKvConfig(): { url: string; token: string } | null {
+export function getKvConfig(): { url: string; token: string } | null {
   const url = (
     process.env.KV_REST_API_URL ||
     process.env.UPSTASH_REDIS_REST_URL ||
@@ -75,11 +97,11 @@ function getKvConfig(): { url: string; token: string } | null {
   return null;
 }
 
-function getStorageMode(): 'kv' | 'ephemeral' {
+export function getStorageMode(): 'kv' | 'ephemeral' {
   return getKvConfig() ? 'kv' : 'ephemeral';
 }
 
-function timingSafeStringEqual(a: string, b: string): boolean {
+export function timingSafeStringEqual(a: string, b: string): boolean {
   const hashA = crypto.createHash('sha256').update(a).digest();
   const hashB = crypto.createHash('sha256').update(b).digest();
   return crypto.timingSafeEqual(hashA, hashB);
@@ -88,8 +110,8 @@ function timingSafeStringEqual(a: string, b: string): boolean {
 function getSigningSecret(): string | null {
   const envAuth = getEnvAuth();
   if (!envAuth) return null;
-  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
-    return process.env.SESSION_SECRET;
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16) {
+    return process.env.SESSION_SECRET.trim();
   }
   return crypto
     .createHash('sha256')
@@ -97,7 +119,7 @@ function getSigningSecret(): string | null {
     .digest('hex');
 }
 
-function signSessionToken(email: string): string {
+export function signSessionToken(email: string): string {
   const secret = getSigningSecret();
   if (!secret) {
     throw new Error('Admin environment variables are not configured.');
@@ -113,7 +135,7 @@ function signSessionToken(email: string): string {
   return `${payload}.${sig}`;
 }
 
-function verifySessionToken(token: string): { email: string } | null {
+export function verifySessionToken(token: string): { email: string } | null {
   const secret = getSigningSecret();
   if (!secret) return null;
   const parts = token.split('.');
@@ -146,15 +168,18 @@ function verifySessionToken(token: string): { email: string } | null {
   }
 }
 
-function getClientIp(req: Request): string {
+export function getClientIp(req: ApiRequest): string {
   const forwarded = req.headers['x-forwarded-for'];
   if (typeof forwarded === 'string' && forwarded.length > 0) {
     return forwarded.split(',')[0].trim();
   }
-  return req.socket.remoteAddress || 'unknown';
+  if (Array.isArray(forwarded) && forwarded.length > 0) {
+    return forwarded[0].split(',')[0].trim();
+  }
+  return req.socket?.remoteAddress || 'unknown';
 }
 
-function checkRateLimit(req: Request): boolean {
+export function checkRateLimit(req: ApiRequest): boolean {
   const key = getClientIp(req);
   const now = Date.now();
   const current = rateBuckets.get(key);
@@ -169,26 +194,101 @@ function checkRateLimit(req: Request): boolean {
   return true;
 }
 
-function extractBearerToken(req: Request): string | null {
+export function extractBearerToken(req: ApiRequest): string | null {
   const header = req.headers.authorization;
-  if (!header || !header.startsWith('Bearer ')) return null;
+  if (!header || typeof header !== 'string' || !header.startsWith('Bearer ')) {
+    return null;
+  }
   const token = header.slice('Bearer '.length).trim();
   return token.length > 0 ? token : null;
 }
 
-function requireAdmin(req: Request, res: Response, next: NextFunction): void {
+export function requireAdminSession(
+  req: ApiRequest,
+  res: ApiResponse
+): { email: string } | null {
   const token = extractBearerToken(req);
   if (!token) {
-    res.status(401).json({ error: 'Authentication required.' });
-    return;
+    sendJson(res, 401, { error: 'Authentication required.' });
+    return null;
   }
   const session = verifySessionToken(token);
   if (!session) {
-    res.status(401).json({ error: 'Session expired. Please sign in again.' });
-    return;
+    sendJson(res, 401, { error: 'Session expired. Please sign in again.' });
+    return null;
   }
-  (req as Request & { adminEmail?: string }).adminEmail = session.email;
-  next();
+  return session;
+}
+
+export async function readJsonBody(
+  req: ApiRequest,
+  maxBytes = 4 * 1024 * 1024
+): Promise<Record<string, unknown>> {
+  if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
+    return req.body as Record<string, unknown>;
+  }
+  if (typeof req.body === 'string') {
+    try {
+      const parsed = JSON.parse(req.body);
+      return parsed && typeof parsed === 'object'
+        ? (parsed as Record<string, unknown>)
+        : {};
+    } catch {
+      return {};
+    }
+  }
+  if (Buffer.isBuffer(req.body)) {
+    try {
+      const parsed = JSON.parse(req.body.toString('utf8'));
+      return parsed && typeof parsed === 'object'
+        ? (parsed as Record<string, unknown>)
+        : {};
+    } catch {
+      return {};
+    }
+  }
+
+  return await new Promise<Record<string, unknown>>((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let total = 0;
+
+    req.on('data', (chunk: Buffer | string) => {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      total += buf.length;
+      if (total > maxBytes) {
+        reject(new Error('Request payload too large.'));
+        req.destroy();
+        return;
+      }
+      chunks.push(buf);
+    });
+
+    req.on('end', () => {
+      if (chunks.length === 0) {
+        resolve({});
+        return;
+      }
+      try {
+        const text = Buffer.concat(chunks).toString('utf8').trim();
+        if (!text) {
+          resolve({});
+          return;
+        }
+        const parsed = JSON.parse(text);
+        resolve(
+          parsed && typeof parsed === 'object'
+            ? (parsed as Record<string, unknown>)
+            : {}
+        );
+      } catch {
+        resolve({});
+      }
+    });
+
+    req.on('error', (err) => {
+      reject(err);
+    });
+  });
 }
 
 function sanitizeText(value: unknown, maxLen = 5000): string {
@@ -201,7 +301,6 @@ function sanitizeUrl(value: unknown, allowTelMail = false): string {
   const trimmed = value.trim();
   if (!trimmed) return '';
 
-  // Allow validated raster image data URLs (never SVG/HTML) for serverless uploads
   if (/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(trimmed)) {
     return trimmed.length <= 2_400_000 ? trimmed : '';
   }
@@ -228,7 +327,7 @@ function sanitizeUrl(value: unknown, allowTelMail = false): string {
   }
 }
 
-function sanitizeContent(input: unknown): Record<string, unknown> | null {
+export function sanitizeContent(input: unknown): Record<string, unknown> | null {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return null;
   }
@@ -407,7 +506,7 @@ function sanitizeContent(input: unknown): Record<string, unknown> | null {
   };
 }
 
-function matchesMagicBytes(buf: Buffer, mime: string): boolean {
+export function matchesMagicBytes(buf: Buffer, mime: string): boolean {
   if (buf.length < 12) return false;
   if (mime === 'image/png') {
     return (
@@ -436,7 +535,7 @@ function matchesMagicBytes(buf: Buffer, mime: string): boolean {
   return false;
 }
 
-async function kvGetContent(): Promise<unknown | null> {
+export async function kvGetContent(): Promise<unknown | null> {
   const kv = getKvConfig();
   if (!kv) return null;
   const res = await fetch(`${kv.url}/get/${KV_CONTENT_KEY}`, {
@@ -448,7 +547,9 @@ async function kvGetContent(): Promise<unknown | null> {
   return JSON.parse(data.result);
 }
 
-async function kvSetContent(content: Record<string, unknown>): Promise<void> {
+export async function kvSetContent(
+  content: Record<string, unknown>
+): Promise<void> {
   const kv = getKvConfig();
   if (!kv) return;
   const res = await fetch(kv.url, {
@@ -463,153 +564,3 @@ async function kvSetContent(content: Record<string, unknown>): Promise<void> {
     throw new Error('Failed to save site content to KV storage.');
   }
 }
-
-const app = express();
-app.disable('x-powered-by');
-app.use(express.json({ limit: '4mb' }));
-
-app.get('/api/content', async (_req: Request, res: Response) => {
-  const storage = getStorageMode();
-  try {
-    const content = await kvGetContent();
-    res.json({ content, storage });
-  } catch {
-    res.json({ content: null, storage });
-  }
-});
-
-app.get('/api/admin/status', (_req: Request, res: Response) => {
-  const envAuth = getEnvAuth();
-  const storage = getStorageMode();
-  if (!envAuth) {
-    res.json({ configured: false, mode: 'unconfigured', storage });
-    return;
-  }
-  res.json({ configured: true, mode: 'env', storage });
-});
-
-app.post('/api/admin/setup', (_req: Request, res: Response) => {
-  res.status(400).json({
-    error:
-      'Set ADMIN_EMAIL and ADMIN_PASSWORD in Vercel Environment Variables and redeploy.',
-  });
-});
-
-app.post('/api/admin/login', (req: Request, res: Response) => {
-  if (!checkRateLimit(req)) {
-    res
-      .status(429)
-      .json({ error: 'Too many login attempts. Please wait a few minutes.' });
-    return;
-  }
-
-  const envAuth = getEnvAuth();
-  if (!envAuth) {
-    res.status(503).json({
-      error:
-        'Admin login is not configured on Vercel yet. Please add ADMIN_EMAIL and ADMIN_PASSWORD in Vercel Project Settings → Environment Variables and redeploy.',
-    });
-    return;
-  }
-
-  const email = normalizeEmail(req.body?.email);
-  const password =
-    typeof req.body?.password === 'string' ? req.body.password : '';
-
-  if (!email || !password) {
-    res.status(400).json({ error: 'Email and password are required.' });
-    return;
-  }
-
-  const emailOk = timingSafeStringEqual(email, envAuth.email);
-  const passOk = timingSafeStringEqual(password, envAuth.password);
-  if (!emailOk || !passOk) {
-    res.status(401).json({ error: 'Invalid email or password.' });
-    return;
-  }
-
-  const token = signSessionToken(envAuth.email);
-  res.json({ token, email: envAuth.email, storage: getStorageMode() });
-});
-
-app.get('/api/admin/me', requireAdmin, (req: Request, res: Response) => {
-  const email = (req as Request & { adminEmail?: string }).adminEmail || '';
-  res.json({ email, storage: getStorageMode() });
-});
-
-app.post('/api/admin/logout', (_req: Request, res: Response) => {
-  res.json({ ok: true });
-});
-
-app.put(
-  '/api/admin/content',
-  requireAdmin,
-  async (req: Request, res: Response) => {
-    const sanitized = sanitizeContent(req.body?.content);
-    if (!sanitized) {
-      res.status(400).json({ error: 'Invalid content payload.' });
-      return;
-    }
-
-    const storage = getStorageMode();
-    if (storage === 'kv') {
-      try {
-        await kvSetContent(sanitized);
-        res.json({ content: sanitized, storage: 'kv' });
-      } catch {
-        res.status(500).json({ error: 'Failed to save site content.' });
-      }
-      return;
-    }
-
-    res.json({
-      content: sanitized,
-      storage: 'ephemeral',
-      warning:
-        'Connect Vercel KV / Upstash Redis env vars to save changes permanently for all visitors.',
-    });
-  }
-);
-
-app.post(
-  '/api/admin/upload',
-  requireAdmin,
-  (req: Request, res: Response) => {
-    const rawDataUrl =
-      typeof req.body?.dataUrl === 'string' ? req.body.dataUrl : '';
-    const match =
-      /^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(
-        rawDataUrl
-      );
-    if (!match) {
-      res.status(400).json({
-        error: 'Only PNG, JPG, WEBP, and GIF images are supported.',
-      });
-      return;
-    }
-    const mime = match[1];
-    if (!ALLOWED_IMAGE_TYPES.has(mime)) {
-      res.status(400).json({ error: 'Unsupported image format.' });
-      return;
-    }
-
-    const buf = Buffer.from(match[2], 'base64');
-    if (buf.length === 0 || buf.length > MAX_UPLOAD_BYTES) {
-      res.status(400).json({
-        error:
-          'On Vercel, please upload images smaller than 1.5 MB or paste an image URL.',
-      });
-      return;
-    }
-    if (!matchesMagicBytes(buf, mime)) {
-      res
-        .status(400)
-        .json({ error: 'Uploaded file does not match image format.' });
-      return;
-    }
-
-    res.status(201).json({ url: `data:${mime};base64,${buf.toString('base64')}` });
-  }
-);
-
-export default app;

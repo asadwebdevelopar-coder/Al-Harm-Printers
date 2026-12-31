@@ -86,7 +86,7 @@ function getEnvAuth(): { email: string; password: string } | null {
   const email = normalizeEmail(process.env.ADMIN_EMAIL);
   const password =
     typeof process.env.ADMIN_PASSWORD === 'string'
-      ? process.env.ADMIN_PASSWORD
+      ? process.env.ADMIN_PASSWORD.trim()
       : '';
   if (email && password) {
     return { email, password };
@@ -451,24 +451,27 @@ async function createApp(): Promise<void> {
   app.use(express.json({ limit: '15mb' }));
 
   app.get('/api/content', async (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
     try {
       if (!fs.existsSync(CONTENT_FILE)) {
-        res.json({ content: null });
+        res.json({ content: null, storage: 'disk' });
         return;
       }
       const raw = await fsp.readFile(CONTENT_FILE, 'utf8');
       const parsed = JSON.parse(raw);
-      res.json({ content: parsed });
+      res.json({ content: parsed, storage: 'disk' });
     } catch {
       res.status(500).json({ error: 'Could not read site content.' });
     }
   });
 
   app.get('/api/admin/status', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
     const mode = getAuthMode();
     res.json({
       configured: mode !== 'unclaimed',
       mode,
+      storage: 'disk',
     });
   });
 

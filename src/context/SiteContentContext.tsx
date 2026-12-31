@@ -137,17 +137,26 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
   }, [refreshContent]);
 
   const fetchAdminStatus = useCallback(async (): Promise<AdminStatus> => {
-    const res = await fetch('/api/admin/status', { cache: 'no-store' });
-    const data = await parseJsonResponse<AdminStatus>(res);
-    if (!res.ok || !data) {
-      throw new Error(
-        'Admin API is not running on this deployment. Make sure vercel.json and api/index.ts are deployed.'
-      );
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 10000);
+    try {
+      const res = await fetch('/api/admin/status', {
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      const data = await parseJsonResponse<AdminStatus>(res);
+      if (!res.ok || !data) {
+        throw new Error(
+          'Admin API is not responding on this deployment. Please redeploy with the updated api/ folder and vercel.json.'
+        );
+      }
+      if (data.storage) {
+        setStorageMode(data.storage);
+      }
+      return data;
+    } finally {
+      window.clearTimeout(timer);
     }
-    if (data.storage) {
-      setStorageMode(data.storage);
-    }
-    return data;
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
@@ -164,7 +173,7 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
     }>(res);
     if (!data) {
       throw new Error(
-        'Admin server endpoint is missing on this deployment. Please redeploy with the updated api/index.ts and vercel.json.'
+        'Admin server endpoint is missing on this deployment. Please redeploy with the updated api/ folder and vercel.json.'
       );
     }
     if (!res.ok || !data.token) {
