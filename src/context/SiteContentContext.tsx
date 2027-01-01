@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 import { DEFAULT_SITE_CONTENT } from '../data/siteData';
-import { SiteContent } from '../types';
+import { ReviewItem, SiteContent } from '../types';
 
 export type StorageMode = 'disk' | 'kv' | 'ephemeral';
 
@@ -34,6 +34,11 @@ interface SiteContentContextValue {
   logout: () => Promise<void>;
   saveContent: (next: SiteContent) => Promise<SiteContent>;
   uploadImage: (file: File) => Promise<string>;
+  submitReview: (input: {
+    name: string;
+    rating: number;
+    text: string;
+  }) => Promise<ReviewItem>;
 }
 
 const SiteContentContext = createContext<SiteContentContextValue | null>(null);
@@ -111,14 +116,30 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       if (!res.ok) return;
       const data = await parseJsonResponse<{
         content?: Partial<SiteContent> | null;
+        publicReviews?: ReviewItem[];
         storage?: StorageMode;
       }>(res);
       if (!data) return;
       if (data.storage) {
         setStorageMode(data.storage);
       }
+      const pending = Array.isArray(data.publicReviews) ? data.publicReviews : [];
       if (data.content) {
-        setContent(mergeContent(data.content));
+        const merged = mergeContent(data.content);
+        if (pending.length > 0) {
+          const seen = new Set(merged.reviews.map((r) => r.id));
+          const extra = pending.filter((r) => r && r.id && !seen.has(r.id));
+          merged.reviews = [...extra, ...merged.reviews];
+        }
+        setContent(merged);
+      } else if (pending.length > 0) {
+        setContent((prev) => {
+          const base = prev.reviews.length > 0 ? prev.reviews : DEFAULT_SITE_CONTENT.reviews;
+          const seen = new Set(base.map((r) => r.id));
+          const extra = pending.filter((r) => r && r.id && !seen.has(r.id));
+          if (extra.length === 0) return prev;
+          return { ...prev, reviews: [...extra, ...base] };
+        });
       }
     } catch {
       // Keep default bundled content if API is unavailable.
@@ -299,6 +320,40 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
     [authToken]
   );
 
+  const submitReview = useCallback(
+    async (input: {
+      name: string;
+      rating: number;
+      text: string;
+    }): Promise<ReviewItem> => {
+      const res = await fetch('/api/reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      });
+      const data = await parseJsonResponse<{
+        review?: ReviewItem;
+        storage?: StorageMode;
+        error?: string;
+      }>(res);
+      if (!data || !res.ok || !data.review) {
+        throw new Error(
+          data?.error || 'Could not submit your review. Please try again.'
+        );
+      }
+      if (data.storage) {
+        setStorageMode(data.storage);
+      }
+      const added = data.review;
+      setContent((prev) => ({
+        ...prev,
+        reviews: [added, ...prev.reviews.filter((r) => r.id !== added.id)],
+      }));
+      return added;
+    },
+    []
+  );
+
   const value = useMemo<SiteContentContextValue>(
     () => ({
       content,
@@ -314,6 +369,7 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       logout,
       saveContent,
       uploadImage,
+      submitReview,
     }),
     [
       content,
@@ -328,6 +384,7 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       logout,
       saveContent,
       uploadImage,
+      submitReview,
     ]
   );
 

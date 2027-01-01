@@ -567,6 +567,68 @@ export function matchesMagicBytes(buf: Buffer, mime: string): boolean {
   return false;
 }
 
+const KV_PUBLIC_REVIEWS_KEY = 'alharm_public_reviews';
+const REVIEW_RATE_LIMIT_MAX = 8;
+const reviewRateBuckets = new Map<string, RateBucket>();
+
+export function checkReviewRateLimit(req: ApiRequest): boolean {
+  const key = `rev:${getClientIp(req)}`;
+  const now = Date.now();
+  const current = reviewRateBuckets.get(key);
+  if (!current || now > current.resetAt) {
+    reviewRateBuckets.set(key, {
+      count: 1,
+      resetAt: now + RATE_LIMIT_WINDOW_MS,
+    });
+    return true;
+  }
+  if (current.count >= REVIEW_RATE_LIMIT_MAX) {
+    return false;
+  }
+  current.count += 1;
+  return true;
+}
+
+export function buildPublicReview(
+  nameRaw: unknown,
+  textRaw: unknown,
+  ratingRaw: unknown
+): Record<string, unknown> | { error: string } {
+  const name = typeof nameRaw === 'string' ? nameRaw.trim().slice(0, 80) : '';
+  const text = typeof textRaw === 'string' ? textRaw.trim().slice(0, 800) : '';
+  const numRating = Number(ratingRaw);
+
+  if (name.length < 2) {
+    return { error: 'Please enter your name (at least 2 characters).' };
+  }
+  if (text.length < 5) {
+    return { error: 'Please write a short review (at least 5 characters).' };
+  }
+
+  const rating = Number.isFinite(numRating)
+    ? Math.min(5, Math.max(1, Math.round(numRating)))
+    : 5;
+
+  const parts = name.split(/\s+/).filter(Boolean);
+  const initials = (
+    parts.length >= 2
+      ? `${parts[0][0]}${parts[parts.length - 1][0]}`
+      : name.slice(0, 2)
+  ).toUpperCase();
+
+  return {
+    id: `rev-${crypto.randomUUID().slice(0, 12)}`,
+    name,
+    meta: 'Customer Review',
+    rating,
+    timeAgo: 'Just now',
+    isNew: true,
+    text,
+    initials,
+    likes: 0,
+  };
+}
+
 export async function kvGetContent(): Promise<unknown | null> {
   const kv = getKvConfig();
   if (!kv) return null;
@@ -595,4 +657,52 @@ export async function kvSetContent(
   if (!res.ok) {
     throw new Error('Failed to save site content to KV storage.');
   }
+}
+
+export async function kvGetPublicReviews(): Promise<Record<string, unknown>[]> {
+  const kv = getKvConfig();
+  if (!kv) return [];
+  const res = await fetch(`${kv.url}/get/${KV_PUBLIC_REVIEWS_KEY}`, {
+    headers: { Authorization: `Bearer ${kv.token}` },
+  });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { result?: string | null };
+  if (!data.result) return [];
+  const parsed = JSON.parse(data.result);
+  return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
+}
+
+export async function kvSetPublicReviews(
+  reviews: Record<string, unknown>[]
+): Promise<void> {
+  const kv = getKvConfig();
+  if (!kv) return;
+  const res = await fetch(kv.url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${kv.token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify([
+      'SET',
+      KV_PUBLIC_REVIEWS_KEY,
+      JSON.stringify(reviews.slice(0, 200)),
+    ]),
+  });
+  if (!res.ok) {
+    throw new Error('Failed to save public review to KV storage.');
+  }
+}
+
+export async function kvClearPublicReviews(): Promise<void> {
+  const kv = getKvConfig();
+  if (!kv) return;
+  await fetch(kv.url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${kv.token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(['DEL', KV_PUBLIC_REVIEWS_KEY]),
+  }).catch(() => {});
 }

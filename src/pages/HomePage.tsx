@@ -11,6 +11,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { GallerySection } from '../components/GallerySection';
+import { WriteReviewModal } from '../components/WriteReviewModal';
 import { useSiteContent } from '../context/SiteContentContext';
 import { PageRoute } from '../types';
 
@@ -29,12 +30,19 @@ const TRUST_ITEMS = [
 export function HomePage({ onNavigate, onOpenQuote }: HomePageProps) {
   const { content } = useSiteContent();
   const [reviewIndex, setReviewIndex] = useState(0);
+  const [writeReviewOpen, setWriteReviewOpen] = useState(false);
 
   const hero = content.hero;
   const homeServices = content.services.filter((s) => s.showOnHome !== false);
   const reviews = content.reviews;
   const safeIndex = reviews.length > 0 ? reviewIndex % reviews.length : 0;
   const currentReview = reviews[safeIndex];
+  const avgRating =
+    reviews.length > 0
+      ? (
+          reviews.reduce((sum, r) => sum + (r.rating || 5), 0) / reviews.length
+        ).toFixed(1)
+      : '5.0';
   const visibleCustomSections = content.customSections.filter((s) => s.enabled);
 
   const handlePrev = () => {
@@ -328,93 +336,132 @@ export function HomePage({ onNavigate, onOpenQuote }: HomePageProps) {
       })}
 
       {/* CUSTOMER REVIEWS (HOME) */}
-      {currentReview && (
-        <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14">
-          <div className="text-center mb-8">
-            <h2 className="font-display font-bold text-[30px] sm:text-[34px] text-[#0a2351] tracking-tight">
-              Customer Reviews
-            </h2>
-            <p className="mt-1 text-[15px] text-slate-600">
-              What Our Clients Say
-            </p>
+      <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14">
+        <div className="text-center mb-8">
+          <h2 className="font-display font-bold text-[30px] sm:text-[34px] text-[#0a2351] tracking-tight">
+            Customer Reviews
+          </h2>
+          <p className="mt-1 text-[15px] text-slate-600">
+            What Our Clients Say
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          {/* Left Rating Card */}
+          <div className="lg:col-span-4 bg-white border border-slate-200/80 rounded-2xl shadow-sm p-6 flex flex-col items-center justify-center text-center">
+            <div className="flex items-center gap-2.5">
+              <span className="w-9 h-9 rounded-full bg-[#fff8e6] flex items-center justify-center">
+                <Star className="w-6 h-6 text-[#f5a623] fill-[#f5a623]" />
+              </span>
+              <span className="font-display font-extrabold text-[40px] leading-none text-[#0f172a] tabular-nums">
+                {avgRating}
+              </span>
+            </div>
+            <div className="mt-3 flex items-center gap-1">
+              {[0, 1, 2, 3, 4].map((idx) => (
+                <Star
+                  key={idx}
+                  className={`w-5 h-5 ${
+                    idx < Math.round(Number(avgRating))
+                      ? 'text-[#f5a623] fill-[#f5a623]'
+                      : 'text-slate-300'
+                  }`}
+                />
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('reviews')}
+              className="mt-2.5 text-[13.5px] font-semibold text-[#0e5bd8] hover:underline cursor-pointer tabular-nums"
+            >
+              {reviews.length} {reviews.length === 1 ? 'Review' : 'Reviews'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setWriteReviewOpen(true)}
+              className="mt-4 inline-flex items-center justify-center bg-[#0e5bd8] hover:bg-[#0a4ab3] text-white font-semibold text-[13px] px-5 py-2 rounded-full cursor-pointer transition-colors shadow-sm"
+            >
+              Write a Review
+            </button>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            {/* Left Rating Card */}
-            <div className="lg:col-span-4 bg-white border border-slate-200/80 rounded-2xl shadow-sm p-6 flex flex-col items-center justify-center text-center">
-              <div className="flex items-center gap-2.5">
-                <span className="w-9 h-9 rounded-full bg-[#fff8e6] flex items-center justify-center">
-                  <Star className="w-6 h-6 text-[#f5a623] fill-[#f5a623]" />
-                </span>
-                <span className="font-display font-extrabold text-[40px] leading-none text-[#0f172a] tabular-nums">
-                  5.0
-                </span>
-              </div>
-              <div className="mt-3 flex items-center gap-1">
-                {[0, 1, 2, 3, 4].map((idx) => (
-                  <Star
-                    key={idx}
-                    className="w-5 h-5 text-[#f5a623] fill-[#f5a623]"
-                  />
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('reviews')}
-                className="mt-2.5 text-[13.5px] font-semibold text-[#0e5bd8] hover:underline cursor-pointer tabular-nums"
-              >
-                161 Reviews
-              </button>
-            </div>
+          {/* Right Testimonial Slider Card */}
+          <div className="lg:col-span-8 bg-white border border-slate-200/80 rounded-2xl shadow-sm p-6 sm:p-7 flex flex-col sm:flex-row items-center gap-5 sm:gap-6">
+            {currentReview ? (
+              <>
+                <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-slate-100 shrink-0 bg-[#eef5ff] flex items-center justify-center">
+                  {currentReview.avatar ? (
+                    <img
+                      src={currentReview.avatar}
+                      alt={currentReview.name}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span className="font-display font-bold text-[22px] text-[#0e5bd8]">
+                      {currentReview.initials}
+                    </span>
+                  )}
+                </div>
 
-            {/* Right Testimonial Slider Card */}
-            <div className="lg:col-span-8 bg-white border border-slate-200/80 rounded-2xl shadow-sm p-6 sm:p-7 flex flex-col sm:flex-row items-center gap-5 sm:gap-6">
-              <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-slate-100 shrink-0 bg-[#eef5ff] flex items-center justify-center">
-                {currentReview.avatar ? (
-                  <img
-                    src={currentReview.avatar}
-                    alt={currentReview.name}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <span className="font-display font-bold text-[22px] text-[#0e5bd8]">
-                    {currentReview.initials}
-                  </span>
+                <div className="flex-1 text-center sm:text-left">
+                  <div className="mb-2 flex items-center justify-center sm:justify-start gap-0.5">
+                    {[0, 1, 2, 3, 4].map((idx) => (
+                      <Star
+                        key={idx}
+                        className={`w-4 h-4 ${
+                          idx < (currentReview.rating || 5)
+                            ? 'text-[#f5a623] fill-[#f5a623]'
+                            : 'text-slate-300'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <p className="text-[15.5px] sm:text-[16.5px] leading-relaxed text-[#1e293b]">
+                    {currentReview.text}
+                  </p>
+                  <p className="mt-2.5 font-display font-bold text-[15px] text-[#0a2351]">
+                    {currentReview.name}
+                  </p>
+                </div>
+
+                {reviews.length > 1 && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handlePrev}
+                      aria-label="Previous review"
+                      className="w-9 h-9 rounded-full border border-slate-200 text-[#0e5bd8] hover:bg-[#0e5bd8] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+                    >
+                      <ChevronLeft className="w-4.5 h-4.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleNext}
+                      aria-label="Next review"
+                      className="w-9 h-9 rounded-full border border-slate-200 text-[#0e5bd8] hover:bg-[#0e5bd8] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+                    >
+                      <ChevronRight className="w-4.5 h-4.5" />
+                    </button>
+                  </div>
                 )}
-              </div>
-
-              <div className="flex-1 text-center sm:text-left">
-                <p className="text-[15.5px] sm:text-[16.5px] leading-relaxed text-[#1e293b]">
-                  {currentReview.text}
-                </p>
-                <p className="mt-2.5 font-display font-bold text-[15px] text-[#0a2351]">
-                  {currentReview.name}
+              </>
+            ) : (
+              <div className="flex-1 text-center py-6">
+                <p className="text-[15px] text-slate-600">
+                  No customer reviews yet. Be the first to share your experience!
                 </p>
               </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={handlePrev}
-                  aria-label="Previous review"
-                  className="w-9 h-9 rounded-full border border-slate-200 text-[#0e5bd8] hover:bg-[#0e5bd8] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
-                >
-                  <ChevronLeft className="w-4.5 h-4.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNext}
-                  aria-label="Next review"
-                  className="w-9 h-9 rounded-full border border-slate-200 text-[#0e5bd8] hover:bg-[#0e5bd8] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
-                >
-                  <ChevronRight className="w-4.5 h-4.5" />
-                </button>
-              </div>
-            </div>
+            )}
           </div>
-        </section>
-      )}
+        </div>
+      </section>
+
+      <WriteReviewModal
+        open={writeReviewOpen}
+        onClose={() => setWriteReviewOpen(false)}
+        onSubmitted={() => setReviewIndex(0)}
+      />
     </div>
   );
 }

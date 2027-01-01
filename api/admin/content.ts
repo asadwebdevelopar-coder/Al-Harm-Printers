@@ -2,6 +2,7 @@ import {
   ApiRequest,
   ApiResponse,
   getStorageMode,
+  kvClearPublicReviews,
   kvSetContent,
   readJsonBody,
   requireAdminSession,
@@ -36,6 +37,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (storage === 'kv') {
     try {
       await kvSetContent(sanitized);
+      await kvClearPublicReviews();
       sendJson(res, 200, { content: sanitized, storage: 'kv' });
     } catch {
       sendJson(res, 500, { error: 'Failed to save site content.' });

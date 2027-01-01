@@ -12,6 +12,7 @@ const __dirname = path.dirname(__filename);
 
 const DATA_DIR = path.resolve(__dirname, 'data');
 const CONTENT_FILE = path.resolve(DATA_DIR, 'site-content.json');
+const PUBLIC_REVIEWS_FILE = path.resolve(DATA_DIR, 'public-reviews.json');
 const AUTH_FILE = path.resolve(DATA_DIR, 'admin-auth.json');
 const UPLOADS_DIR = path.resolve(DATA_DIR, 'uploads');
 
@@ -469,18 +470,108 @@ async function createApp(): Promise<void> {
   app.disable('x-powered-by');
   app.use(express.json({ limit: '15mb' }));
 
+  const readPublicReviews = async (): Promise<Record<string, unknown>[]> => {
+    try {
+      if (!fs.existsSync(PUBLIC_REVIEWS_FILE)) return [];
+      const raw = await fsp.readFile(PUBLIC_REVIEWS_FILE, 'utf8');
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
+    } catch {
+      return [];
+    }
+  };
+
   app.get('/api/content', async (_req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     try {
+      const publicReviews = await readPublicReviews();
       if (!fs.existsSync(CONTENT_FILE)) {
-        res.json({ content: null, storage: 'disk' });
+        res.json({ content: null, publicReviews, storage: 'disk' });
         return;
       }
       const raw = await fsp.readFile(CONTENT_FILE, 'utf8');
       const parsed = JSON.parse(raw);
-      res.json({ content: parsed, storage: 'disk' });
+      res.json({ content: parsed, publicReviews, storage: 'disk' });
     } catch {
       res.status(500).json({ error: 'Could not read site content.' });
+    }
+  });
+
+  app.post('/api/reviews', async (req: Request, res: Response) => {
+    if (!checkRateLimit(req)) {
+      res.status(429).json({
+        error: 'Too many reviews submitted recently. Please try again later.',
+      });
+      return;
+    }
+
+    const name =
+      typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 80) : '';
+    const text =
+      typeof req.body?.text === 'string'
+        ? req.body.text.trim().slice(0, 800)
+        : '';
+    const numRating = Number(req.body?.rating);
+
+    if (name.length < 2) {
+      res
+        .status(400)
+        .json({ error: 'Please enter your name (at least 2 characters).' });
+      return;
+    }
+    if (text.length < 5) {
+      res
+        .status(400)
+        .json({ error: 'Please write a short review (at least 5 characters).' });
+      return;
+    }
+
+    const rating = Number.isFinite(numRating)
+      ? Math.min(5, Math.max(1, Math.round(numRating)))
+      : 5;
+    const parts = name.split(/\s+/).filter(Boolean);
+    const initials = (
+      parts.length >= 2
+        ? `${parts[0][0]}${parts[parts.length - 1][0]}`
+        : name.slice(0, 2)
+    ).toUpperCase();
+
+    const newReview: Record<string, unknown> = {
+      id: `rev-${crypto.randomUUID().slice(0, 12)}`,
+      name,
+      meta: 'Customer Review',
+      rating,
+      timeAgo: 'Just now',
+      isNew: true,
+      text,
+      initials,
+      likes: 0,
+    };
+
+    try {
+      if (fs.existsSync(CONTENT_FILE)) {
+        const raw = await fsp.readFile(CONTENT_FILE, 'utf8');
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        const prevReviews = Array.isArray(parsed.reviews)
+          ? (parsed.reviews as Record<string, unknown>[])
+          : [];
+        const updated = {
+          ...parsed,
+          reviews: [newReview, ...prevReviews].slice(0, 200),
+        };
+        await writeJsonAtomic(CONTENT_FILE, updated);
+        res.status(201).json({ review: newReview, storage: 'disk' });
+        return;
+      }
+
+      const pending = await readPublicReviews();
+      await writeJsonAtomic(
+        PUBLIC_REVIEWS_FILE,
+        [newReview, ...pending].slice(0, 200)
+      );
+      res.status(201).json({ review: newReview, storage: 'disk' });
+    } catch {
+      res.status(500).json({ error: 'Failed to save your review.' });
     }
   });
 
@@ -612,7 +703,10 @@ async function createApp(): Promise<void> {
     }
     try {
       await writeJsonAtomic(CONTENT_FILE, sanitized);
-      res.json({ content: sanitized });
+      if (fs.existsSync(PUBLIC_REVIEWS_FILE)) {
+        await fsp.unlink(PUBLIC_REVIEWS_FILE).catch(() => {});
+      }
+      res.json({ content: sanitized, storage: 'disk' });
     } catch {
       res.status(500).json({ error: 'Failed to save site content.' });
     }

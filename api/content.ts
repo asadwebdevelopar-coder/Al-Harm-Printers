@@ -3,6 +3,7 @@ import {
   ApiResponse,
   getStorageMode,
   kvGetContent,
+  kvGetPublicReviews,
   sendJson,
 } from './_lib.js';
 
@@ -14,9 +15,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   const storage = getStorageMode();
   try {
-    const content = await kvGetContent();
-    sendJson(res, 200, { content, storage });
+    const [content, publicReviews] = await Promise.all([
+      kvGetContent(),
+      kvGetPublicReviews(),
+    ]);
+    sendJson(res, 200, { content, publicReviews, storage });
   } catch {
-    sendJson(res, 200, { content: null, storage });
+    sendJson(res, 200, { content: null, publicReviews: [], storage });
   }
 }
