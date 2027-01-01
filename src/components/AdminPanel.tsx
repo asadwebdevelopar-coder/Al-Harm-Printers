@@ -12,6 +12,7 @@ import {
   LogOut,
   Package,
   Plus,
+  RefreshCw,
   Save,
   Settings,
   Star,
@@ -150,14 +151,22 @@ function ImageField({
 }
 
 export function AdminPanel({ onClose }: AdminPanelProps) {
-  const { content, adminEmail, storageMode, saveContent, uploadImage, logout } =
-    useSiteContent();
+  const {
+    content,
+    adminEmail,
+    storageMode,
+    refreshContent,
+    saveContent,
+    uploadImage,
+    logout,
+  } = useSiteContent();
   const [draft, setDraft] = useState<SiteContent>(() => cloneContent(content));
   const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
   const [selectedServiceId, setSelectedServiceId] = useState<string>(
     content.services[0]?.id || ''
   );
   const [saving, setSaving] = useState(false);
+  const [refreshingReviews, setRefreshingReviews] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
@@ -171,6 +180,35 @@ export function AdminPanel({ onClose }: AdminPanelProps) {
   const lastSavedVersionRef = useRef(0);
   const debounceTimerRef = useRef<number | null>(null);
   const inFlightRef = useRef<Promise<boolean> | null>(null);
+  const deletedReviewIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    void refreshContent();
+  }, [refreshContent]);
+
+  useEffect(() => {
+    if (activeTab === 'reviews') {
+      void refreshContent();
+    }
+  }, [activeTab, refreshContent]);
+
+  // Merge newly submitted customer reviews into draft.reviews without losing
+  // in-progress edits or bringing back reviews removed in this admin session.
+  useEffect(() => {
+    setDraft((prev) => {
+      const existingIds = new Set(prev.reviews.map((r) => r.id));
+      const newlyArrived = content.reviews.filter(
+        (r) => !existingIds.has(r.id) && !deletedReviewIdsRef.current.has(r.id)
+      );
+      if (newlyArrived.length === 0) return prev;
+      const next: SiteContent = {
+        ...prev,
+        reviews: [...newlyArrived, ...prev.reviews],
+      };
+      draftRef.current = next;
+      return next;
+    });
+  }, [content.reviews]);
 
   useEffect(() => {
     if (!toast) return;
@@ -1768,17 +1806,41 @@ export function AdminPanel({ onClose }: AdminPanelProps) {
             {activeTab === 'reviews' && (
               <div className="space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="font-display font-bold text-[24px] text-[#0a2351]">
-                    Customer Reviews ({draft.reviews.length})
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={addReview}
-                    className="inline-flex items-center gap-1.5 bg-[#0e5bd8] hover:bg-[#0a4ab3] text-white font-semibold text-[13.5px] px-4 py-2 rounded-lg cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Add Review
-                  </button>
+                  <div>
+                    <h2 className="font-display font-bold text-[24px] text-[#0a2351]">
+                      Customer Reviews ({draft.reviews.length})
+                    </h2>
+                    <p className="text-[13.5px] text-slate-600">
+                      Customer-submitted reviews appear here automatically — only
+                      Admin can remove them.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setRefreshingReviews(true);
+                        await refreshContent();
+                        setRefreshingReviews(false);
+                      }}
+                      className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold text-[13.5px] px-3.5 py-2 rounded-lg cursor-pointer"
+                    >
+                      <RefreshCw
+                        className={`w-4 h-4 ${
+                          refreshingReviews ? 'animate-spin' : ''
+                        }`}
+                      />
+                      Refresh
+                    </button>
+                    <button
+                      type="button"
+                      onClick={addReview}
+                      className="inline-flex items-center gap-1.5 bg-[#0e5bd8] hover:bg-[#0a4ab3] text-white font-semibold text-[13.5px] px-4 py-2 rounded-lg cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      Add Review
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-4">
@@ -1788,17 +1850,26 @@ export function AdminPanel({ onClose }: AdminPanelProps) {
                       className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3"
                     >
                       <div className="flex items-center justify-between gap-3">
-                        <h3 className="font-display font-bold text-[15.5px] text-[#0a2351]">
-                          {rev.name || 'Customer'}
-                        </h3>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="font-display font-bold text-[15.5px] text-[#0a2351]">
+                            {rev.name || 'Customer'}
+                          </h3>
+                          {rev.meta === 'Customer Review' && (
+                            <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                              Customer
+                            </span>
+                          )}
+                        </div>
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            deletedReviewIdsRef.current.add(rev.id);
                             updateDraft((prev) => ({
                               ...prev,
                               reviews: prev.reviews.filter((r) => r.id !== rev.id),
-                            }))
-                          }
+                            }));
+                          }}
+                          title="Remove review"
                           className="text-red-600 hover:bg-red-50 p-1.5 rounded-lg cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />

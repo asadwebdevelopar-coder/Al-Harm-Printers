@@ -102,6 +102,69 @@ function readFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
+const LOCAL_REVIEWS_KEY = 'alharm_local_reviews';
+const LOCAL_DELETED_REVIEWS_KEY = 'alharm_local_deleted_reviews';
+
+function readLocalReviews(): ReviewItem[] {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_REVIEWS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as ReviewItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalReviews(reviews: ReviewItem[]): void {
+  try {
+    window.localStorage.setItem(
+      LOCAL_REVIEWS_KEY,
+      JSON.stringify(reviews.slice(0, 200))
+    );
+  } catch {
+    // Ignore storage quota errors.
+  }
+}
+
+function readLocalDeletedReviewIds(): Set<string> {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_DELETED_REVIEWS_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.map(String)) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function writeLocalDeletedReviewIds(ids: Set<string>): void {
+  try {
+    window.localStorage.setItem(
+      LOCAL_DELETED_REVIEWS_KEY,
+      JSON.stringify(Array.from(ids).slice(-200))
+    );
+  } catch {
+    // Ignore storage quota errors.
+  }
+}
+
+function mergeReviews(
+  extra: ReviewItem[],
+  base: ReviewItem[],
+  deletedIds?: Set<string>
+): ReviewItem[] {
+  const seen = new Set<string>();
+  const out: ReviewItem[] = [];
+  for (const r of [...extra, ...base]) {
+    if (!r || !r.id || seen.has(r.id)) continue;
+    if (deletedIds && deletedIds.has(r.id)) continue;
+    seen.add(r.id);
+    out.push(r);
+  }
+  return out;
+}
+
 export function SiteContentProvider({ children }: { children: ReactNode }) {
   const [content, setContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
   const [loading, setLoading] = useState(true);
@@ -124,21 +187,37 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
         setStorageMode(data.storage);
       }
       const pending = Array.isArray(data.publicReviews) ? data.publicReviews : [];
+      const localReviews =
+        data.storage === 'ephemeral' ? readLocalReviews() : [];
+      const deletedIds =
+        data.storage === 'ephemeral' ? readLocalDeletedReviewIds() : undefined;
+
       if (data.content) {
         const merged = mergeContent(data.content);
-        if (pending.length > 0) {
-          const seen = new Set(merged.reviews.map((r) => r.id));
-          const extra = pending.filter((r) => r && r.id && !seen.has(r.id));
-          merged.reviews = [...extra, ...merged.reviews];
-        }
+        merged.reviews = mergeReviews(
+          [...localReviews, ...pending],
+          merged.reviews,
+          deletedIds
+        );
         setContent(merged);
-      } else if (pending.length > 0) {
+      } else {
         setContent((prev) => {
-          const base = prev.reviews.length > 0 ? prev.reviews : DEFAULT_SITE_CONTENT.reviews;
-          const seen = new Set(base.map((r) => r.id));
-          const extra = pending.filter((r) => r && r.id && !seen.has(r.id));
-          if (extra.length === 0) return prev;
-          return { ...prev, reviews: [...extra, ...base] };
+          const base =
+            prev.reviews.length > 0
+              ? prev.reviews
+              : DEFAULT_SITE_CONTENT.reviews;
+          const nextReviews = mergeReviews(
+            [...localReviews, ...pending],
+            base,
+            deletedIds
+          );
+          if (
+            nextReviews.length === prev.reviews.length &&
+            nextReviews.every((r, idx) => r.id === prev.reviews[idx]?.id)
+          ) {
+            return prev;
+          }
+          return { ...prev, reviews: nextReviews };
         });
       }
     } catch {
@@ -279,11 +358,25 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       if (data.storage) {
         setStorageMode(data.storage);
       }
+      if (data.storage === 'ephemeral') {
+        const keptIds = new Set(next.reviews.map((r) => r.id));
+        const localReviews = readLocalReviews().filter((r) =>
+          keptIds.has(r.id)
+        );
+        writeLocalReviews(localReviews);
+        const deleted = readLocalDeletedReviewIds();
+        for (const old of content.reviews) {
+          if (!keptIds.has(old.id)) {
+            deleted.add(old.id);
+          }
+        }
+        writeLocalDeletedReviewIds(deleted);
+      }
       const merged = mergeContent(data.content);
       setContent(merged);
       return merged;
     },
-    [authToken]
+    [authToken, content.reviews]
   );
 
   const uploadImage = useCallback(
@@ -345,6 +438,10 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
         setStorageMode(data.storage);
       }
       const added = data.review;
+      if (data.storage === 'ephemeral') {
+        const existingLocal = readLocalReviews().filter((r) => r.id !== added.id);
+        writeLocalReviews([added, ...existingLocal]);
+      }
       setContent((prev) => ({
         ...prev,
         reviews: [added, ...prev.reviews.filter((r) => r.id !== added.id)],
