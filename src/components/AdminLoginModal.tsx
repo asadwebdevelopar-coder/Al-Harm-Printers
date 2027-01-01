@@ -106,7 +106,28 @@ export function AdminLoginModal({
     setError('');
 
     if (isUnconfiguredMode) {
-      await recheckStatus();
+      const trimmedEmail = email.trim();
+      setChecking(true);
+      try {
+        const next = await fetchAdminStatus();
+        setStatus(next);
+        if (!next.configured) {
+          return;
+        }
+        if (!trimmedEmail || !password) {
+          setError('Please enter both email and password.');
+          return;
+        }
+        setChecking(false);
+        setSubmitting(true);
+        await login(trimmedEmail, password);
+        onSuccess();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Authentication failed.');
+      } finally {
+        setChecking(false);
+        setSubmitting(false);
+      }
       return;
     }
 

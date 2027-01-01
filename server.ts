@@ -99,8 +99,14 @@ function readEnvValue(names: string[]): string {
 }
 
 function getEnvAuth(): { email: string; password: string } | null {
-  const email = normalizeEmail(readEnvValue(['ADMIN_EMAIL', 'ADMIN_MAIL']));
-  const password = readEnvValue(['ADMIN_PASSWORD', 'ADMIN_PASS']);
+  const email = normalizeEmail(
+    readEnvValue(['ADMIN_EMAIL', 'ADMINEMAIL', 'ADMIN_MAIL'])
+  );
+  const password = readEnvValue([
+    'ADMIN_PASSWORD',
+    'ADMINPASSWORD',
+    'ADMIN_PASS',
+  ]);
   if (email && password) {
     return { email, password };
   }
