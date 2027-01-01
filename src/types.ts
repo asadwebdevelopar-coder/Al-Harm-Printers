@@ -2,6 +2,7 @@ export type PageRoute =
   | 'home'
   | 'services'
   | 'products'
+  | 'custom-printing'
   | 'portfolio'
   | 'blog'
   | 'about'

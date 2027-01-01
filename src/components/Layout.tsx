@@ -72,7 +72,7 @@ export function Header({ activePage, onNavigate, onOpenQuote }: HeaderProps) {
           <BrandLogo />
         </button>
 
-        <nav className="hidden lg:flex items-center gap-5" aria-label="Primary navigation">
+        <nav className="hidden lg:flex items-center gap-3.5 xl:gap-5" aria-label="Primary navigation">
           {NAV_ITEMS.map((item) => {
             const isActive = activePage === item.id;
             return (
@@ -80,7 +80,7 @@ export function Header({ activePage, onNavigate, onOpenQuote }: HeaderProps) {
                 key={item.id}
                 type="button"
                 onClick={() => handleNav(item.id)}
-                className={`text-[14px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 relative py-1 ${
+                className={`text-[13px] xl:text-[14px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 relative py-1 ${
                   isActive
                     ? 'text-[#0e5bd8]'
                     : 'text-[#1e293b] hover:text-[#0e5bd8]'
@@ -252,6 +252,7 @@ export function Footer({ onNavigate, onOpenAdmin }: FooterProps) {
     { label: 'Home', page: 'home' },
     { label: 'Services', page: 'services' },
     { label: 'Products', page: 'products' },
+    { label: 'Custom Printing', page: 'custom-printing' },
     { label: 'Gallery', page: 'portfolio' },
     { label: 'Blog', page: 'blog' },
     { label: 'About Us', page: 'about' },

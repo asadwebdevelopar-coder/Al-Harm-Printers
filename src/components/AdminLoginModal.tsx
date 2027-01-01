@@ -107,6 +107,7 @@ export function AdminLoginModal({
 
     if (isUnconfiguredMode) {
       const trimmedEmail = email.trim();
+      const trimmedPassword = password.trim();
       setChecking(true);
       try {
         const next = await fetchAdminStatus();
@@ -114,13 +115,13 @@ export function AdminLoginModal({
         if (!next.configured) {
           return;
         }
-        if (!trimmedEmail || !password) {
+        if (!trimmedEmail || !trimmedPassword) {
           setError('Please enter both email and password.');
           return;
         }
         setChecking(false);
         setSubmitting(true);
-        await login(trimmedEmail, password);
+        await login(trimmedEmail, trimmedPassword);
         onSuccess();
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Authentication failed.');
@@ -132,17 +133,18 @@ export function AdminLoginModal({
     }
 
     const trimmedEmail = email.trim();
-    if (!trimmedEmail || !password) {
+    const trimmedPassword = password.trim();
+    if (!trimmedEmail || !trimmedPassword) {
       setError('Please enter both email and password.');
       return;
     }
 
     if (isSetupMode) {
-      if (password.length < 6) {
+      if (trimmedPassword.length < 6) {
         setError('Password must be at least 6 characters.');
         return;
       }
-      if (password !== confirmPassword) {
+      if (trimmedPassword !== confirmPassword.trim()) {
         setError('Passwords do not match.');
         return;
       }
@@ -151,9 +153,9 @@ export function AdminLoginModal({
     setSubmitting(true);
     try {
       if (isSetupMode) {
-        await setupAdmin(trimmedEmail, password);
+        await setupAdmin(trimmedEmail, trimmedPassword);
       } else {
-        await login(trimmedEmail, password);
+        await login(trimmedEmail, trimmedPassword);
       }
       onSuccess();
     } catch (err) {
@@ -439,9 +441,18 @@ export function AdminLoginModal({
                 )}
 
                 {error && !isUnconfiguredMode && (
-                  <p className="text-[13px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-2xl px-4 py-2.5 text-center">
-                    {error}
-                  </p>
+                  <div className="text-[13px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-2xl px-4 py-2.5 text-center space-y-1">
+                    <p>{error}</p>
+                    {error.toLowerCase().includes('invalid email or password') && (
+                      <p className="text-[11.5px] font-normal text-rose-600 leading-snug">
+                        Make sure both match your configured{' '}
+                        {status?.storage === 'disk'
+                          ? 'AI Studio Secrets (ADMIN_EMAIL / ADMIN_PASSWORD)'
+                          : 'Vercel Environment Variables (Production) — then redeploy'}
+                        . Password is case-sensitive.
+                      </p>
+                    )}
+                  </div>
                 )}
 
                 {/* Email Input */}

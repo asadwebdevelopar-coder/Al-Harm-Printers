@@ -17,6 +17,7 @@ export const NAV_ITEMS: { id: PageRoute; label: string }[] = [
   { id: 'home', label: 'Home' },
   { id: 'services', label: 'Services' },
   { id: 'products', label: 'Products' },
+  { id: 'custom-printing', label: 'Custom Printing' },
   { id: 'portfolio', label: 'Gallery' },
   { id: 'blog', label: 'Blog' },
   { id: 'about', label: 'About Us' },
@@ -540,6 +541,63 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
           spec: 'Center-Pin / Section Sewn · Color Covers',
           turnaround: '5–7 days',
           image: '/src/assets/images/school_copies_stack_1798546734532.jpg',
+          imageFit: 'cover',
+        },
+      ],
+    },
+    {
+      id: 'packaging',
+      title: 'Packaging',
+      description:
+        'Custom printed retail cartons, magnetic rigid gift boxes, corrugated mailer boxes, paper bags, and branded sleeves.',
+      image: '/src/assets/images/custom_packaging_boxes_1798806593315.jpg',
+      details: [
+        '300gsm–400gsm art card, kraft & E-flute corrugated stocks',
+        'Custom die-cut shapes, window cutouts & magnetic closures',
+        'Matte, gloss, velvet lamination, embossing & gold foil',
+        'Branded shopping bags, product sleeves & gift tissue',
+      ],
+      turnaround: '5–7 working days',
+      showOnHome: true,
+      subProducts: [
+        {
+          id: 'pk-rigid-boxes',
+          name: 'Rigid Gift & Magnetic Boxes',
+          description:
+            'Luxury keepsake rigid boxes with custom embossing, foil stamping, and magnetic lid closures.',
+          spec: 'Hardboard · Velvet / Matte · Foil Crest',
+          turnaround: '5–7 days',
+          image: '/src/assets/images/custom_packaging_boxes_1798806593315.jpg',
+          imageFit: 'cover',
+        },
+        {
+          id: 'pk-retail-cartons',
+          name: 'Retail Folding Cartons',
+          description:
+            'Sharp full-color folding boxes tailored for cosmetics, garments, bakery items, and electronics.',
+          spec: '300–400gsm Art Card · Laminated',
+          turnaround: '4–6 days',
+          image: '/src/assets/images/product_packaging_boxes_1798460834847.jpg',
+          imageFit: 'cover',
+        },
+        {
+          id: 'pk-diecut-boxes',
+          name: 'Custom Die-Cut Product Boxes',
+          description:
+            'Brand-matched kraft and white corrugated mailers built to protect orders during delivery.',
+          spec: 'Kraft / Corrugated · Custom Size',
+          turnaround: '5–7 days',
+          image: '/src/assets/images/prod_pp_boxes.jpg',
+          imageFit: 'cover',
+        },
+        {
+          id: 'pk-tags-sleeves',
+          name: 'Sleeves, Tags & Brand Labels',
+          description:
+            'Coordinated belly bands, hang tags, and packaging seals that complete your unboxing look.',
+          spec: '350gsm Card / Vinyl · Die-Cut',
+          turnaround: '3–4 days',
+          image: '/src/assets/images/card_labels_tags.jpg',
           imageFit: 'cover',
         },
       ],

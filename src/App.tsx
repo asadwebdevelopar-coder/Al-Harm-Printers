@@ -9,6 +9,7 @@ import { SiteContentProvider, useSiteContent } from './context/SiteContentContex
 import { AboutPage } from './pages/AboutPage';
 import { BlogPage } from './pages/BlogPage';
 import { ContactPage } from './pages/ContactPage';
+import { CustomPrintingPage } from './pages/CustomPrintingPage';
 import { HomePage } from './pages/HomePage';
 import { PortfolioPage } from './pages/PortfolioPage';
 import { ProductsPage } from './pages/ProductsPage';
@@ -20,6 +21,7 @@ const VALID_PAGES: PageRoute[] = [
   'home',
   'services',
   'products',
+  'custom-printing',
   'portfolio',
   'blog',
   'about',
@@ -74,6 +76,8 @@ function AppShell() {
   );
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [quoteService, setQuoteService] = useState<string | undefined>(undefined);
+  const [quoteDetails, setQuoteDetails] = useState<string | undefined>(undefined);
+  const [quoteQuantity, setQuoteQuantity] = useState<string | undefined>(undefined);
   const [adminIntroOpen, setAdminIntroOpen] = useState(false);
   const [adminLoginOpen, setAdminLoginOpen] = useState(false);
   const [adminPanelOpen, setAdminPanelOpen] = useState(false);
@@ -141,8 +145,14 @@ function AppShell() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleOpenQuote = (subject?: string) => {
+  const handleOpenQuote = (
+    subject?: string,
+    details?: string,
+    quantity?: string
+  ) => {
     setQuoteService(subject);
+    setQuoteDetails(details);
+    setQuoteQuantity(quantity);
     setQuoteOpen(true);
   };
 
@@ -177,6 +187,9 @@ function AppShell() {
         {activePage === 'products' && (
           <ProductsPage onOpenQuote={handleOpenQuote} />
         )}
+        {activePage === 'custom-printing' && (
+          <CustomPrintingPage onOpenQuote={handleOpenQuote} />
+        )}
         {activePage === 'portfolio' && (
           <PortfolioPage onOpenQuote={handleOpenQuote} />
         )}
@@ -198,6 +211,8 @@ function AppShell() {
       <QuoteModal
         open={quoteOpen}
         initialService={quoteService}
+        initialDetails={quoteDetails}
+        initialQuantity={quoteQuantity}
         onClose={() => setQuoteOpen(false)}
       />
 

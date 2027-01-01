@@ -2,6 +2,7 @@ import {
   ApiRequest,
   ApiResponse,
   checkRateLimit,
+  cleanPassword,
   getEnvAuth,
   getStorageMode,
   normalizeEmail,
@@ -42,7 +43,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   const email = normalizeEmail(body.email);
-  const password = typeof body.password === 'string' ? body.password : '';
+  const password = cleanPassword(body.password);
 
   if (!email || !password) {
     sendJson(res, 400, { error: 'Email and password are required.' });

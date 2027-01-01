@@ -55,6 +55,7 @@ const VALID_PAGES = new Set([
   'home',
   'services',
   'products',
+  'custom-printing',
   'portfolio',
   'blog',
   'about',
@@ -75,25 +76,48 @@ async function ensureDirs(): Promise<void> {
   await fsp.mkdir(UPLOADS_DIR, { recursive: true });
 }
 
+function cleanTextInput(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value.replace(/[\u200B-\u200D\uFEFF\r\n]/g, '').trim();
+}
+
 function normalizeEmail(value: unknown): string {
-  return typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return cleanTextInput(value).toLowerCase();
+}
+
+function cleanPassword(value: unknown): string {
+  return cleanTextInput(value);
 }
 
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 200;
 }
 
+function stripWrappingQuotes(value: string): string {
+  return value
+    .replace(/[\u200B-\u200D\uFEFF\r\n]/g, '')
+    .trim()
+    .replace(/^(?:'(.*)'|"(.*)"|“(.*)”)$/, '$1$2$3')
+    .trim();
+}
+
+function normalizeEnvKey(key: string): string {
+  return key.trim().toLowerCase().replace(/[\s_-]+/g, '');
+}
+
 function readEnvValue(names: string[]): string {
-  const lowerSet = new Set(names.map((n) => n.toLowerCase()));
+  const normalizedSet = new Set(names.map(normalizeEnvKey));
   for (const name of names) {
     const direct = process.env[name];
-    if (typeof direct === 'string' && direct.trim()) {
-      return direct.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+    if (typeof direct === 'string') {
+      const cleaned = stripWrappingQuotes(direct);
+      if (cleaned) return cleaned;
     }
   }
   for (const [key, val] of Object.entries(process.env)) {
-    if (lowerSet.has(key.toLowerCase()) && typeof val === 'string' && val.trim()) {
-      return val.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+    if (normalizedSet.has(normalizeEnvKey(key)) && typeof val === 'string') {
+      const cleaned = stripWrappingQuotes(val);
+      if (cleaned) return cleaned;
     }
   }
   return '';
@@ -598,8 +622,7 @@ async function createApp(): Promise<void> {
     }
 
     const email = normalizeEmail(req.body?.email);
-    const password =
-      typeof req.body?.password === 'string' ? req.body.password : '';
+    const password = cleanPassword(req.body?.password);
 
     if (!isValidEmail(email)) {
       res.status(400).json({ error: 'Please enter a valid email address.' });
@@ -635,8 +658,7 @@ async function createApp(): Promise<void> {
     }
 
     const email = normalizeEmail(req.body?.email);
-    const password =
-      typeof req.body?.password === 'string' ? req.body.password : '';
+    const password = cleanPassword(req.body?.password);
 
     if (!email || !password) {
       res.status(400).json({ error: 'Email and password are required.' });

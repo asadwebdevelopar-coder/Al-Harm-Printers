@@ -5,10 +5,18 @@ import { useSiteContent } from '../context/SiteContentContext';
 interface QuoteModalProps {
   open: boolean;
   initialService?: string;
+  initialDetails?: string;
+  initialQuantity?: string;
   onClose: () => void;
 }
 
-export function QuoteModal({ open, initialService, onClose }: QuoteModalProps) {
+export function QuoteModal({
+  open,
+  initialService,
+  initialDetails,
+  initialQuantity,
+  onClose,
+}: QuoteModalProps) {
   const { content } = useSiteContent();
   const brand = content.brand;
   const servicesList = content.services;
@@ -17,18 +25,20 @@ export function QuoteModal({ open, initialService, onClose }: QuoteModalProps) {
   const [service, setService] = useState(
     initialService || servicesList[0]?.title || 'Flex Printing'
   );
-  const [quantity, setQuantity] = useState('');
-  const [details, setDetails] = useState('');
+  const [quantity, setQuantity] = useState(initialQuantity || '');
+  const [details, setDetails] = useState(initialDetails || '');
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
     if (open) {
       setService(initialService || 'Flex Printing');
+      setQuantity(initialQuantity || '');
+      setDetails(initialDetails || '');
       setSubmitted(false);
       setError('');
     }
-  }, [open, initialService]);
+  }, [open, initialService, initialDetails, initialQuantity]);
 
   if (!open) return null;
 

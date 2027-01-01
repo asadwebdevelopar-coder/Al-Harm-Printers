@@ -58,6 +58,7 @@ const ROUTE_OPTIONS: { value: PageRoute; label: string }[] = [
   { value: 'home', label: 'Home' },
   { value: 'services', label: 'Services' },
   { value: 'products', label: 'Products' },
+  { value: 'custom-printing', label: 'Custom Printing' },
   { value: 'portfolio', label: 'Portfolio / Gallery' },
   { value: 'blog', label: 'Blog' },
   { value: 'about', label: 'About Us' },
