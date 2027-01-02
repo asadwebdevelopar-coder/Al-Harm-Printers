@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { AdminAccessIntro } from './components/AdminAccessIntro';
 import { AdminLoginModal } from './components/AdminLoginModal';
 import { AdminPanel } from './components/AdminPanel';
+import { CartDrawer } from './components/CartDrawer';
 import { CtaBand, Footer, Header } from './components/Layout';
 import { LogoIntro } from './components/LogoIntro';
 import { QuoteModal } from './components/QuoteModal';
+import { CartProvider } from './context/CartContext';
 import { SiteContentProvider, useSiteContent } from './context/SiteContentContext';
 import { AboutPage } from './pages/AboutPage';
 import { BlogPage } from './pages/BlogPage';
@@ -216,6 +218,8 @@ function AppShell() {
         onClose={() => setQuoteOpen(false)}
       />
 
+      <CartDrawer />
+
       {adminIntroOpen && (
         <AdminAccessIntro
           onFinish={() => {
@@ -244,7 +248,9 @@ function AppShell() {
 export default function App() {
   return (
     <SiteContentProvider>
-      <AppShell />
+      <CartProvider>
+        <AppShell />
+      </CartProvider>
     </SiteContentProvider>
   );
 }

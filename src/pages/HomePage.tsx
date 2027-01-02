@@ -2,18 +2,22 @@ import { useState } from 'react';
 import {
   ArrowRight,
   Award,
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
   ShieldCheck,
+  ShoppingBag,
   Star,
   Truck,
 } from 'lucide-react';
 import { GallerySection } from '../components/GallerySection';
 import { WriteReviewModal } from '../components/WriteReviewModal';
+import { formatPkr, useCart } from '../context/CartContext';
 import { useSiteContent } from '../context/SiteContentContext';
-import { PageRoute } from '../types';
+import { getServicePrice } from '../data/servicePricing';
+import { PageRoute, ServiceItem } from '../types';
 
 interface HomePageProps {
   onNavigate: (page: PageRoute, serviceId?: string) => void;
@@ -29,8 +33,33 @@ const TRUST_ITEMS = [
 
 export function HomePage({ onNavigate, onOpenQuote }: HomePageProps) {
   const { content } = useSiteContent();
+  const { addItem } = useCart();
   const [reviewIndex, setReviewIndex] = useState(0);
   const [writeReviewOpen, setWriteReviewOpen] = useState(false);
+  const [addedServiceId, setAddedServiceId] = useState<string | null>(null);
+
+  const handleAddHomeService = (service: ServiceItem) => {
+    const { price, unitLabel } = getServicePrice(service);
+    addItem(
+      {
+        id: `srv-cat-${service.id}`,
+        title: service.title,
+        subtitle: 'Printing Service',
+        image: service.image,
+        specs: service.description,
+        price,
+        unitLabel,
+        inStock: true,
+      },
+      undefined,
+      1,
+      false
+    );
+    setAddedServiceId(service.id);
+    window.setTimeout(() => {
+      setAddedServiceId((curr) => (curr === service.id ? null : curr));
+    }, 1500);
+  };
 
   const hero = content.hero;
   const homeServices = content.services.filter((s) => s.showOnHome !== false);
@@ -166,28 +195,66 @@ export function HomePage({ onNavigate, onOpenQuote }: HomePageProps) {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
-          {homeServices.map((service) => (
-            <button
-              key={service.id}
-              type="button"
-              onClick={() => onNavigate('services', service.id)}
-              className="group text-left bg-white rounded-xl overflow-hidden border border-slate-200/80 shadow-sm hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
-            >
-              <div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
-                <img
-                  src={service.image}
-                  alt={service.title}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
-              </div>
-              <div className="py-3.5 px-3 text-center">
-                <h3 className="font-display font-bold text-[15px] text-[#0a2351] group-hover:text-[#0e5bd8] transition-colors">
-                  {service.title}
-                </h3>
-              </div>
-            </button>
-          ))}
+          {homeServices.map((service) => {
+            const priceInfo = getServicePrice(service);
+            const isAdded = addedServiceId === service.id;
+            return (
+              <article
+                key={service.id}
+                className="group flex flex-col bg-white rounded-xl overflow-hidden border border-slate-200/80 shadow-sm hover:shadow-md transition-all duration-200 hover:-translate-y-0.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => onNavigate('services', service.id)}
+                  className="block aspect-[4/3] w-full overflow-hidden bg-slate-100 cursor-pointer text-left"
+                >
+                  <img
+                    src={service.image}
+                    alt={service.title}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                </button>
+                <div className="p-3 sm:p-3.5 text-center flex-1 flex flex-col justify-between gap-2">
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('services', service.id)}
+                      className="cursor-pointer"
+                    >
+                      <h3 className="font-display font-bold text-[15px] text-[#0a2351] group-hover:text-[#0e5bd8] transition-colors">
+                        {service.title}
+                      </h3>
+                    </button>
+                    <p className="mt-0.5 text-[12px] font-semibold text-slate-500 tabular-nums">
+                      From {formatPkr(priceInfo.price)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleAddHomeService(service)}
+                    className={`w-full inline-flex items-center justify-center gap-1.5 text-[12.5px] font-semibold py-2 px-3 rounded-full cursor-pointer transition-colors whitespace-nowrap ${
+                      isAdded
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-[#0e5bd8] hover:bg-[#0a4ab3] text-white'
+                    }`}
+                  >
+                    {isAdded ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        Added
+                      </>
+                    ) : (
+                      <>
+                        <ShoppingBag className="w-3.5 h-3.5" />
+                        Add to Cart
+                      </>
+                    )}
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
 

@@ -443,13 +443,15 @@ export function AdminLoginModal({
                 {error && !isUnconfiguredMode && (
                   <div className="text-[13px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-2xl px-4 py-2.5 text-center space-y-1">
                     <p>{error}</p>
-                    {error.toLowerCase().includes('invalid email or password') && (
+                    {error.toLowerCase().includes('invalid') && (
                       <p className="text-[11.5px] font-normal text-rose-600 leading-snug">
-                        Make sure both match your configured{' '}
-                        {status?.storage === 'disk'
-                          ? 'AI Studio Secrets (ADMIN_EMAIL / ADMIN_PASSWORD)'
-                          : 'Vercel Environment Variables (Production) — then redeploy'}
-                        . Password is case-sensitive.
+                        {status?.storage === 'supabase'
+                          ? 'Make sure this user is added in Supabase Authentication → Users and listed in public.admin_users. Password is case-sensitive.'
+                          : `Make sure both match your configured ${
+                              status?.storage === 'disk'
+                                ? 'AI Studio Secrets (ADMIN_EMAIL / ADMIN_PASSWORD)'
+                                : 'Vercel Environment Variables (Production) — then redeploy'
+                            }. Password is case-sensitive.`}
                       </p>
                     )}
                   </div>

@@ -8,9 +8,19 @@ import {
   useState,
 } from 'react';
 import { DEFAULT_SITE_CONTENT } from '../data/siteData';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import {
+  fetchSiteContentFromSupabase,
+  resetSupabaseSchemaCache,
+  saveSiteContentToSupabase,
+  submitReviewToSupabase,
+  uploadImageToSupabase,
+  verifySupabaseAdmin,
+} from '../lib/supabaseStore';
 import { ReviewItem, SiteContent } from '../types';
 
-export type StorageMode = 'disk' | 'kv' | 'ephemeral';
+export type StorageMode = 'disk' | 'kv' | 'ephemeral' | 'supabase';
+export type AuthMode = 'none' | 'supabase' | 'supabase-unseeded' | 'server';
 
 export interface AdminStatus {
   configured: boolean;
@@ -24,6 +34,7 @@ interface SiteContentContextValue {
   content: SiteContent;
   loading: boolean;
   authToken: string | null;
+  authMode: AuthMode;
   adminEmail: string | null;
   storageMode: StorageMode;
   isAuthenticated: boolean;
@@ -170,11 +181,24 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   // Session token is held strictly in React state memory (never localStorage/sessionStorage).
   const [authToken, setAuthToken] = useState<string | null>(null);
+  const [authMode, setAuthMode] = useState<AuthMode>('none');
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
-  const [storageMode, setStorageMode] = useState<StorageMode>('disk');
+  const [storageMode, setStorageMode] = useState<StorageMode>(
+    isSupabaseConfigured ? 'supabase' : 'disk'
+  );
 
   const refreshContent = useCallback(async () => {
     try {
+      if (isSupabaseConfigured && supabase) {
+        const supaContent = await fetchSiteContentFromSupabase();
+        if (supaContent) {
+          setStorageMode('supabase');
+          setContent(supaContent);
+          setLoading(false);
+          return;
+        }
+      }
+
       const res = await fetch('/api/content', { cache: 'no-store' });
       if (!res.ok) return;
       const data = await parseJsonResponse<{
@@ -184,7 +208,7 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       }>(res);
       if (!data) return;
       if (data.storage) {
-        setStorageMode(data.storage);
+        setStorageMode(isSupabaseConfigured ? 'supabase' : data.storage);
       }
       const pending = Array.isArray(data.publicReviews) ? data.publicReviews : [];
       const localReviews =
@@ -239,6 +263,16 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
   }, [refreshContent]);
 
   const fetchAdminStatus = useCallback(async (): Promise<AdminStatus> => {
+    if (isSupabaseConfigured && supabase) {
+      return {
+        configured: true,
+        mode: 'env',
+        storage: 'supabase',
+        hasEmail: true,
+        hasPassword: true,
+      };
+    }
+
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 10000);
     try {
@@ -261,32 +295,133 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const res = await fetch('/api/admin/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
-    const data = await parseJsonResponse<{
-      token?: string;
-      email?: string;
-      storage?: StorageMode;
-      error?: string;
-    }>(res);
-    if (!data) {
-      throw new Error(
-        'Admin server endpoint is missing on this deployment. Please redeploy with the updated api/ folder and vercel.json.'
-      );
-    }
-    if (!res.ok || !data.token) {
-      throw new Error(data.error || 'Invalid email or password.');
-    }
-    if (data.storage) {
-      setStorageMode(data.storage);
-    }
-    setAuthToken(data.token);
-    setAdminEmail(data.email || email.trim().toLowerCase());
-  }, []);
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const stripInvisible = (v: string) =>
+        v.replace(/[\u200B-\u200D\uFEFF\u00A0\r\n]/g, '').trim();
+      const cleanEmail = stripInvisible(email).toLowerCase();
+      const cleanPassword = stripInvisible(password);
+
+      const tryServerLogin = async (): Promise<boolean> => {
+        try {
+          const res = await fetch('/api/admin/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: cleanEmail, password: cleanPassword }),
+          });
+          const data = await parseJsonResponse<{
+            token?: string;
+            email?: string;
+            storage?: StorageMode;
+            error?: string;
+          }>(res);
+          if (res.ok && data?.token) {
+            if (data.storage) {
+              setStorageMode(data.storage);
+            }
+            setAuthToken(data.token);
+            setAuthMode('server');
+            setAdminEmail(data.email || cleanEmail);
+            return true;
+          }
+          return false;
+        } catch {
+          return false;
+        }
+      };
+
+      if (isSupabaseConfigured && supabase) {
+        resetSupabaseSchemaCache();
+        try {
+          const { data: supaData, error: supaErr } =
+            await supabase.auth.signInWithPassword({
+              email: cleanEmail,
+              password: cleanPassword,
+            });
+
+          if (!supaErr && supaData.session && supaData.user) {
+            const userEmail = supaData.user.email || cleanEmail;
+            const roleCheck = await verifySupabaseAdmin(userEmail);
+
+            if (roleCheck === 'denied') {
+              await supabase.auth.signOut();
+              // Still allow login if exact credentials match server ADMIN_EMAIL/ADMIN_PASSWORD.
+              const serverOk = await tryServerLogin();
+              if (serverOk) return;
+              throw new Error(
+                'This email is not authorized in public.admin_users yet. Add it in Supabase SQL Editor.'
+              );
+            }
+
+            if (roleCheck === 'missing-table') {
+              // If server env login also matches, use it so saves work immediately while schema.sql is pending.
+              const serverOk = await tryServerLogin();
+              if (serverOk) {
+                await supabase.auth.signOut();
+                return;
+              }
+              setAuthToken(supaData.session.access_token);
+              setAuthMode('supabase-unseeded');
+              setStorageMode('disk');
+              setAdminEmail(userEmail);
+              return;
+            }
+
+            // Full Supabase admin mode
+            setAuthToken(supaData.session.access_token);
+            setAuthMode('supabase');
+            setStorageMode('supabase');
+            setAdminEmail(userEmail);
+
+            try {
+              const existing = await fetchSiteContentFromSupabase();
+              if (!existing) {
+                await saveSiteContentToSupabase(content);
+              } else {
+                setContent(existing);
+              }
+            } catch {
+              // Continue cleanly; user can edit & save in Admin Panel.
+            }
+            return;
+          }
+        } catch (err) {
+          if (
+            err instanceof Error &&
+            err.message.includes('public.admin_users')
+          ) {
+            throw err;
+          }
+          // Fall through cleanly to server login.
+        }
+      }
+
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail, password: cleanPassword }),
+      });
+      const data = await parseJsonResponse<{
+        token?: string;
+        email?: string;
+        storage?: StorageMode;
+        error?: string;
+      }>(res);
+      if (!data) {
+        throw new Error('Invalid email or password.');
+      }
+      if (!res.ok || !data.token) {
+        throw new Error(data.error || 'Invalid email or password.');
+      }
+      if (data.storage) {
+        setStorageMode(data.storage);
+      }
+      setAuthToken(data.token);
+      setAuthMode('server');
+      setAdminEmail(data.email || cleanEmail);
+    },
+    [content]
+  );
 
   const setupAdmin = useCallback(async (email: string, password: string) => {
     const res = await fetch('/api/admin/setup', {
@@ -308,13 +443,24 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       throw new Error(data.error || 'Could not create admin account.');
     }
     setAuthToken(data.token);
+    setAuthMode('server');
     setAdminEmail(data.email || email.trim().toLowerCase());
   }, []);
 
   const logout = useCallback(async () => {
     const token = authToken;
+    const mode = authMode;
     setAuthToken(null);
+    setAuthMode('none');
     setAdminEmail(null);
+    if ((mode === 'supabase' || mode === 'supabase-unseeded') && supabase) {
+      try {
+        await supabase.auth.signOut();
+      } catch {
+        // Ignore sign-out errors.
+      }
+      return;
+    }
     if (!token) return;
     try {
       await fetch('/api/admin/logout', {
@@ -324,13 +470,31 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignore network errors on logout.
     }
-  }, [authToken]);
+  }, [authToken, authMode]);
 
   const saveContent = useCallback(
     async (next: SiteContent): Promise<SiteContent> => {
       if (!authToken) {
         throw new Error('Please log in to save changes.');
       }
+
+      if ((authMode === 'supabase' || authMode === 'supabase-unseeded') && supabase) {
+        if (authMode === 'supabase-unseeded') {
+          resetSupabaseSchemaCache();
+          const check = await verifySupabaseAdmin(adminEmail || '');
+          if (check !== 'admin') {
+            throw new Error(
+              'Run database/schema.sql in Supabase SQL Editor and add your admin email to admin_users to save edits.'
+            );
+          }
+          setAuthMode('supabase');
+        }
+        const saved = await saveSiteContentToSupabase(next);
+        setStorageMode('supabase');
+        setContent(saved);
+        return saved;
+      }
+
       const res = await fetch('/api/admin/content', {
         method: 'PUT',
         headers: {
@@ -346,6 +510,7 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       }>(res);
       if (res.status === 401) {
         setAuthToken(null);
+        setAuthMode('none');
         setAdminEmail(null);
         throw new Error(data?.error || 'Session expired. Please sign in again.');
       }
@@ -376,7 +541,7 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       setContent(merged);
       return merged;
     },
-    [authToken, content.reviews]
+    [authToken, authMode, adminEmail, content.reviews]
   );
 
   const uploadImage = useCallback(
@@ -384,6 +549,20 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       if (!authToken) {
         throw new Error('Please log in to upload images.');
       }
+
+      if (authMode === 'supabase' || authMode === 'supabase-unseeded') {
+        const uploadedUrl =
+          authMode === 'supabase' ? await uploadImageToSupabase(file) : null;
+        if (uploadedUrl) return uploadedUrl;
+        const dataUrl = await readFileAsDataUrl(file);
+        if (dataUrl.length > 2_000_000) {
+          throw new Error(
+            'Image is too large. Please pick an image under 1.5MB or create a public "site-images" bucket in Supabase Storage.'
+          );
+        }
+        return dataUrl;
+      }
+
       const dataUrl = await readFileAsDataUrl(file);
       const res = await fetch('/api/admin/upload', {
         method: 'POST',
@@ -399,6 +578,7 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       }>(res);
       if (res.status === 401) {
         setAuthToken(null);
+        setAuthMode('none');
         setAdminEmail(null);
         throw new Error(data?.error || 'Session expired. Please sign in again.');
       }
@@ -410,7 +590,7 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       }
       return data.url;
     },
-    [authToken]
+    [authToken, authMode]
   );
 
   const submitReview = useCallback(
@@ -419,6 +599,20 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       rating: number;
       text: string;
     }): Promise<ReviewItem> => {
+      if (isSupabaseConfigured && supabase) {
+        try {
+          const added = await submitReviewToSupabase(input);
+          setStorageMode('supabase');
+          setContent((prev) => ({
+            ...prev,
+            reviews: [added, ...prev.reviews.filter((r) => r.id !== added.id)],
+          }));
+          return added;
+        } catch {
+          // Fall back to server endpoint if Supabase table isn't ready yet.
+        }
+      }
+
       const res = await fetch('/api/reviews', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -456,6 +650,7 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       content,
       loading,
       authToken,
+      authMode,
       adminEmail,
       storageMode,
       isAuthenticated: Boolean(authToken),
@@ -472,6 +667,7 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
       content,
       loading,
       authToken,
+      authMode,
       adminEmail,
       storageMode,
       refreshContent,

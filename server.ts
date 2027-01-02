@@ -13,6 +13,7 @@ const __dirname = path.dirname(__filename);
 const DATA_DIR = path.resolve(__dirname, 'data');
 const CONTENT_FILE = path.resolve(DATA_DIR, 'site-content.json');
 const PUBLIC_REVIEWS_FILE = path.resolve(DATA_DIR, 'public-reviews.json');
+const ORDERS_FILE = path.resolve(DATA_DIR, 'orders.json');
 const AUTH_FILE = path.resolve(DATA_DIR, 'admin-auth.json');
 const UPLOADS_DIR = path.resolve(DATA_DIR, 'uploads');
 
@@ -308,15 +309,25 @@ function sanitizeContent(input: unknown): Record<string, unknown> | null {
       const subProducts = subsIn
         .filter((sp): sp is Record<string, unknown> => Boolean(sp && typeof sp === 'object'))
         .slice(0, 120)
-        .map((sp) => ({
-          id: sanitizeText(sp.id, 120) || crypto.randomUUID(),
-          name: sanitizeText(sp.name, 200),
-          description: sanitizeText(sp.description, 1000),
-          spec: sanitizeText(sp.spec, 300),
-          turnaround: sanitizeText(sp.turnaround, 120),
-          image: sanitizeUrl(sp.image),
-          imageFit: sp.imageFit === 'contain' ? 'contain' : 'cover',
-        }));
+        .map((sp) => {
+          const rawPrice = Number(sp.price);
+          const price =
+            Number.isFinite(rawPrice) && rawPrice > 0
+              ? Math.round(rawPrice)
+              : undefined;
+          const unitLabel = sanitizeText(sp.unitLabel, 80);
+          return {
+            id: sanitizeText(sp.id, 120) || crypto.randomUUID(),
+            name: sanitizeText(sp.name, 200),
+            description: sanitizeText(sp.description, 1000),
+            spec: sanitizeText(sp.spec, 300),
+            turnaround: sanitizeText(sp.turnaround, 120),
+            image: sanitizeUrl(sp.image),
+            imageFit: sp.imageFit === 'contain' ? 'contain' : 'cover',
+            ...(price !== undefined ? { price } : {}),
+            ...(unitLabel ? { unitLabel } : {}),
+          };
+        });
 
       return {
         id: sanitizeText(s.id, 120) || crypto.randomUUID(),
@@ -334,13 +345,33 @@ function sanitizeContent(input: unknown): Record<string, unknown> | null {
   const products = productsIn
     .filter((p): p is Record<string, unknown> => Boolean(p && typeof p === 'object'))
     .slice(0, 200)
-    .map((p) => ({
-      id: sanitizeText(p.id, 120) || crypto.randomUUID(),
-      title: sanitizeText(p.title, 200),
-      subtitle: sanitizeText(p.subtitle, 200),
-      image: sanitizeUrl(p.image),
-      specs: sanitizeText(p.specs, 500),
-    }));
+    .map((p) => {
+      const rawPrice = Number(p.price);
+      const price =
+        Number.isFinite(rawPrice) && rawPrice >= 0
+          ? Math.round(rawPrice)
+          : undefined;
+      const unitLabel = sanitizeText(p.unitLabel, 80);
+      const category = sanitizeText(p.category, 80);
+      const variants = Array.isArray(p.variants)
+        ? p.variants
+            .map((v) => sanitizeText(v, 80))
+            .filter((v) => v.length > 0)
+            .slice(0, 12)
+        : undefined;
+      return {
+        id: sanitizeText(p.id, 120) || crypto.randomUUID(),
+        title: sanitizeText(p.title, 200),
+        subtitle: sanitizeText(p.subtitle, 200),
+        image: sanitizeUrl(p.image),
+        specs: sanitizeText(p.specs, 500),
+        ...(price !== undefined ? { price } : {}),
+        ...(unitLabel ? { unitLabel } : {}),
+        ...(category ? { category } : {}),
+        ...(typeof p.inStock === 'boolean' ? { inStock: p.inStock } : {}),
+        ...(variants && variants.length > 0 ? { variants } : {}),
+      };
+    });
 
   const portfolioIn = Array.isArray(obj.portfolio) ? obj.portfolio : [];
   const portfolio = portfolioIn
@@ -731,6 +762,188 @@ async function createApp(): Promise<void> {
       res.json({ content: sanitized, storage: 'disk' });
     } catch {
       res.status(500).json({ error: 'Failed to save site content.' });
+    }
+  });
+
+  const VALID_ORDER_STATUSES = new Set([
+    'pending',
+    'confirmed',
+    'printing',
+    'delivered',
+    'cancelled',
+  ]);
+
+  const readOrders = async (): Promise<Record<string, unknown>[]> => {
+    try {
+      if (!fs.existsSync(ORDERS_FILE)) return [];
+      const raw = await fsp.readFile(ORDERS_FILE, 'utf8');
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
+    } catch {
+      return [];
+    }
+  };
+
+  app.post('/api/orders', async (req: Request, res: Response) => {
+    if (!checkRateLimit(req)) {
+      res.status(429).json({
+        error: 'Too many orders submitted recently. Please try again later.',
+      });
+      return;
+    }
+
+    const body =
+      req.body && typeof req.body === 'object'
+        ? (req.body as Record<string, unknown>)
+        : {};
+    const customerName = sanitizeText(body.customerName, 100);
+    const phone = sanitizeText(body.phone, 40);
+    const city = sanitizeText(body.city, 80) || 'Faisalabad';
+    const address = sanitizeText(body.address, 400);
+    const notes = sanitizeText(body.notes, 600);
+    const paymentMethod =
+      body.paymentMethod === 'bank-transfer' ? 'bank-transfer' : 'cod';
+
+    if (customerName.length < 2) {
+      res.status(400).json({ error: 'Please enter your full name.' });
+      return;
+    }
+    if (phone.length < 7) {
+      res
+        .status(400)
+        .json({ error: 'Please enter a valid phone or WhatsApp number.' });
+      return;
+    }
+    if (address.length < 6) {
+      res.status(400).json({ error: 'Please enter your delivery address.' });
+      return;
+    }
+
+    const rawItems = Array.isArray(body.items) ? body.items : [];
+    if (rawItems.length === 0) {
+      res.status(400).json({ error: 'Your cart is empty.' });
+      return;
+    }
+
+    const items: {
+      productId: string;
+      title: string;
+      variant?: string;
+      price: number;
+      quantity: number;
+      image?: string;
+    }[] = [];
+
+    for (const raw of rawItems.slice(0, 40)) {
+      if (!raw || typeof raw !== 'object') continue;
+      const rec = raw as Record<string, unknown>;
+      const title = sanitizeText(rec.title, 200);
+      const productId = sanitizeText(rec.productId, 120) || 'item';
+      const variant = sanitizeText(rec.variant, 80);
+      const image = sanitizeUrl(rec.image);
+      const rawPrice = Number(rec.price);
+      const rawQty = Number(rec.quantity);
+      if (!title || !Number.isFinite(rawPrice) || rawPrice <= 0) continue;
+      const price = Math.min(5_000_000, Math.round(rawPrice));
+      const quantity = Number.isFinite(rawQty)
+        ? Math.min(500, Math.max(1, Math.round(rawQty)))
+        : 1;
+      items.push({
+        productId,
+        title,
+        ...(variant ? { variant } : {}),
+        price,
+        quantity,
+        ...(image ? { image } : {}),
+      });
+    }
+
+    if (items.length === 0) {
+      res.status(400).json({ error: 'No valid products found in your order.' });
+      return;
+    }
+
+    const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+    const deliveryFee = subtotal >= 5000 ? 0 : 250;
+    const total = subtotal + deliveryFee;
+    const orderNum = crypto.randomInt(1000, 9999);
+
+    const newOrder: Record<string, unknown> = {
+      id: `ORD-${orderNum}-${Date.now().toString(36).slice(-3).toUpperCase()}`,
+      customerName,
+      phone,
+      city,
+      address,
+      ...(notes ? { notes } : {}),
+      paymentMethod,
+      items,
+      subtotal,
+      deliveryFee,
+      total,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+
+    try {
+      const existing = await readOrders();
+      await writeJsonAtomic(ORDERS_FILE, [newOrder, ...existing].slice(0, 300));
+      res.status(201).json({ order: newOrder, storage: 'disk' });
+    } catch {
+      res.status(500).json({ error: 'Failed to place your order.' });
+    }
+  });
+
+  app.get('/api/admin/orders', requireAdmin, async (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const orders = await readOrders();
+      res.json({ orders, storage: 'disk' });
+    } catch {
+      res.status(500).json({ error: 'Could not load orders.' });
+    }
+  });
+
+  app.patch('/api/admin/orders', requireAdmin, async (req: Request, res: Response) => {
+    const id = sanitizeText(req.body?.id, 80);
+    const status = sanitizeText(req.body?.status, 40);
+    if (!id || !VALID_ORDER_STATUSES.has(status)) {
+      res.status(400).json({ error: 'Invalid order id or status.' });
+      return;
+    }
+    try {
+      const existing = await readOrders();
+      let found = false;
+      const updated = existing.map((o) => {
+        if (o.id === id) {
+          found = true;
+          return { ...o, status };
+        }
+        return o;
+      });
+      if (!found) {
+        res.status(404).json({ error: 'Order not found.' });
+        return;
+      }
+      await writeJsonAtomic(ORDERS_FILE, updated);
+      res.json({ orders: updated, storage: 'disk' });
+    } catch {
+      res.status(500).json({ error: 'Failed to update order status.' });
+    }
+  });
+
+  app.delete('/api/admin/orders', requireAdmin, async (req: Request, res: Response) => {
+    const id = sanitizeText(req.query?.id || req.body?.id, 80);
+    if (!id) {
+      res.status(400).json({ error: 'Order id is required.' });
+      return;
+    }
+    try {
+      const existing = await readOrders();
+      const filtered = existing.filter((o) => o.id !== id);
+      await writeJsonAtomic(ORDERS_FILE, filtered);
+      res.json({ orders: filtered, storage: 'disk' });
+    } catch {
+      res.status(500).json({ error: 'Failed to delete order.' });
     }
   });
 

@@ -2,15 +2,19 @@ import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   CheckCircle2,
   Clock,
   Expand,
   MessageCircle,
+  ShoppingBag,
   X,
 } from 'lucide-react';
 import { PageBanner } from '../components/Layout';
+import { formatPkr, useCart } from '../context/CartContext';
 import { useSiteContent } from '../context/SiteContentContext';
-import { ServiceSubProduct } from '../types';
+import { getServicePrice, getSubProductPrice } from '../data/servicePricing';
+import { ServiceItem, ServiceSubProduct } from '../types';
 
 interface ServicesPageProps {
   selectedServiceId?: string | null;
@@ -24,10 +28,63 @@ export function ServicesPage({
   onOpenQuote,
 }: ServicesPageProps) {
   const { content } = useSiteContent();
+  const { addItem } = useCart();
   const brand = content.brand;
   const servicesList = content.services;
   const [previewProduct, setPreviewProduct] =
     useState<ServiceSubProduct | null>(null);
+  const [addedId, setAddedId] = useState<string | null>(null);
+
+  const flashAdded = (id: string) => {
+    setAddedId(id);
+    window.setTimeout(() => {
+      setAddedId((curr) => (curr === id ? null : curr));
+    }, 1500);
+  };
+
+  const handleAddSubProduct = (
+    serviceTitle: string,
+    sub: ServiceSubProduct,
+    openDrawer = false
+  ) => {
+    const { price, unitLabel } = getSubProductPrice(sub);
+    addItem(
+      {
+        id: `srv-${sub.id}`,
+        title: sub.name,
+        subtitle: serviceTitle,
+        image: sub.image,
+        specs: sub.spec,
+        price,
+        unitLabel,
+        inStock: true,
+      },
+      undefined,
+      1,
+      openDrawer
+    );
+    flashAdded(sub.id);
+  };
+
+  const handleAddService = (service: ServiceItem) => {
+    const { price, unitLabel } = getServicePrice(service);
+    addItem(
+      {
+        id: `srv-cat-${service.id}`,
+        title: service.title,
+        subtitle: 'Printing Service',
+        image: service.image,
+        specs: service.description,
+        price,
+        unitLabel,
+        inStock: true,
+      },
+      undefined,
+      1,
+      false
+    );
+    flashAdded(service.id);
+  };
 
   useEffect(() => {
     if (!previewProduct) return;
@@ -110,8 +167,10 @@ export function ServicesPage({
           <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {selected.subProducts.map((product) => {
               const quoteLabel = `${selected.title} — ${product.name}`;
+              const priceInfo = getSubProductPrice(product);
+              const isAdded = addedId === product.id;
               const waText = encodeURIComponent(
-                `Assalam-o-Alaikum, I want to get a quote for ${product.name} (${selected.title}).`
+                `Assalam-o-Alaikum, I want to order ${product.name} (${selected.title}) — ${formatPkr(priceInfo.price)} ${priceInfo.unitLabel}.`
               );
               return (
                 <article
@@ -122,10 +181,10 @@ export function ServicesPage({
                     type="button"
                     onClick={() => setPreviewProduct(product)}
                     aria-label={`View full preview of ${product.name}`}
-                    className={`relative w-full overflow-hidden cursor-zoom-in ${
+                    className={`relative aspect-[4/3] w-full overflow-hidden cursor-zoom-in ${
                       product.imageFit === 'contain'
-                        ? 'aspect-[4/3] bg-[#f5f3ef] p-2'
-                        : 'aspect-[16/10] bg-slate-100'
+                        ? 'bg-[#f5f3ef] p-2'
+                        : 'bg-slate-100'
                     }`}
                   >
                     <img
@@ -152,24 +211,60 @@ export function ServicesPage({
                     <p className="mt-3 text-[12.5px] font-medium text-slate-500">
                       {product.spec} · {product.turnaround}
                     </p>
-                    <div className="mt-4 pt-4 border-t border-slate-100 flex items-center gap-2.5">
+
+                    <div className="mt-3 flex items-baseline gap-2">
+                      <span className="font-display font-bold text-[18px] text-[#0a2351] tabular-nums">
+                        {formatPkr(priceInfo.price)}
+                      </span>
+                      <span className="text-[12px] text-slate-500">
+                        {priceInfo.unitLabel}
+                      </span>
+                    </div>
+
+                    <div className="mt-3.5 pt-3.5 border-t border-slate-100 space-y-2">
                       <button
                         type="button"
-                        onClick={() => onOpenQuote(quoteLabel)}
-                        className="flex-1 bg-[#0e5bd8] hover:bg-[#0a4ab3] text-white font-semibold text-[13.5px] py-2.5 px-4 rounded-full cursor-pointer transition-colors whitespace-nowrap"
+                        onClick={() =>
+                          handleAddSubProduct(selected.title, product, false)
+                        }
+                        className={`w-full inline-flex items-center justify-center gap-2 font-semibold text-[13.5px] py-2.5 px-4 rounded-full cursor-pointer transition-colors whitespace-nowrap ${
+                          isAdded
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-[#0e5bd8] hover:bg-[#0a4ab3] text-white'
+                        }`}
                       >
-                        Get Quote
+                        {isAdded ? (
+                          <>
+                            <Check className="w-4 h-4" />
+                            Added to Cart
+                          </>
+                        ) : (
+                          <>
+                            <ShoppingBag className="w-4 h-4" />
+                            Add to Cart
+                          </>
+                        )}
                       </button>
-                      <a
-                        href={`${brand.whatsappHref}?text=${waText}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        aria-label={`Order ${product.name} on WhatsApp`}
-                        className="inline-flex items-center justify-center gap-1.5 bg-[#25d366] hover:bg-[#1fb858] text-white font-semibold text-[13.5px] py-2.5 px-4 rounded-full transition-colors whitespace-nowrap"
-                      >
-                        <MessageCircle className="w-4 h-4" />
-                        WhatsApp
-                      </a>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onOpenQuote(quoteLabel)}
+                          className="border border-slate-300 hover:border-[#0e5bd8] hover:text-[#0e5bd8] text-[#0a2351] font-semibold text-[13px] py-2 px-3 rounded-full cursor-pointer transition-colors whitespace-nowrap"
+                        >
+                          Get Quote
+                        </button>
+                        <a
+                          href={`${brand.whatsappHref}?text=${waText}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={`Order ${product.name} on WhatsApp`}
+                          className="inline-flex items-center justify-center gap-1.5 bg-[#25d366] hover:bg-[#1fb858] text-white font-semibold text-[13px] py-2 px-3 rounded-full transition-colors whitespace-nowrap"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          WhatsApp
+                        </a>
+                      </div>
                     </div>
                   </div>
                 </article>
@@ -212,21 +307,37 @@ export function ServicesPage({
                   <h3 className="font-display font-bold text-[19px] text-[#0a2351]">
                     {previewProduct.name}
                   </h3>
-                  <p className="mt-0.5 text-[13.5px] text-slate-600">
-                    {previewProduct.spec} · {previewProduct.turnaround}
+                  <p className="mt-0.5 text-[13.5px] text-slate-600 tabular-nums">
+                    {formatPkr(getSubProductPrice(previewProduct).price)}{' '}
+                    {getSubProductPrice(previewProduct).unitLabel} ·{' '}
+                    {previewProduct.turnaround}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const label = `${selected.title} — ${previewProduct.name}`;
-                    setPreviewProduct(null);
-                    onOpenQuote(label);
-                  }}
-                  className="bg-[#0e5bd8] hover:bg-[#0a4ab3] text-white font-semibold text-[13.5px] px-5 py-2.5 rounded-full cursor-pointer transition-colors whitespace-nowrap"
-                >
-                  Get Quote
-                </button>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const prod = previewProduct;
+                      setPreviewProduct(null);
+                      handleAddSubProduct(selected.title, prod, true);
+                    }}
+                    className="inline-flex items-center gap-1.5 bg-[#0e5bd8] hover:bg-[#0a4ab3] text-white font-semibold text-[13.5px] px-5 py-2.5 rounded-full cursor-pointer transition-colors whitespace-nowrap"
+                  >
+                    <ShoppingBag className="w-4 h-4" />
+                    Add to Cart
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const label = `${selected.title} — ${previewProduct.name}`;
+                      setPreviewProduct(null);
+                      onOpenQuote(label);
+                    }}
+                    className="border border-slate-300 hover:bg-slate-50 text-[#0a2351] font-semibold text-[13.5px] px-4 py-2.5 rounded-full cursor-pointer transition-colors whitespace-nowrap"
+                  >
+                    Get Quote
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -255,38 +366,80 @@ export function ServicesPage({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {servicesList.map((service) => (
-            <button
-              key={service.id}
-              type="button"
-              onClick={() => onSelectService(service.id)}
-              className="group text-left bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 cursor-pointer flex flex-col"
-            >
-              <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
-                <img
-                  src={service.image}
-                  alt={service.title}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
-                <span className="absolute right-2.5 bottom-2.5 w-8 h-8 rounded-full bg-[#0e5bd8] text-white flex items-center justify-center shadow-md group-hover:bg-[#0a4ab3] transition-colors">
-                  <ArrowRight className="w-4 h-4" />
-                </span>
-              </div>
-              <div className="p-5 flex-1">
-                <h3 className="font-display font-bold text-[20px] text-[#0a2351] group-hover:text-[#0e5bd8] transition-colors">
-                  {service.title}
-                </h3>
-                <p className="mt-1.5 text-[14.5px] text-slate-600">
-                  {service.description}
-                </p>
-                <p className="mt-2.5 text-[13px] font-semibold text-[#0e5bd8] inline-flex items-center gap-1 tabular-nums">
-                  {service.subProducts.length} products available
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </p>
-              </div>
-            </button>
-          ))}
+          {servicesList.map((service) => {
+            const priceInfo = getServicePrice(service);
+            const isAdded = addedId === service.id;
+            return (
+              <article
+                key={service.id}
+                className="group bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 flex flex-col"
+              >
+                <button
+                  type="button"
+                  onClick={() => onSelectService(service.id)}
+                  className="block relative aspect-[16/10] w-full overflow-hidden bg-slate-100 cursor-pointer text-left"
+                >
+                  <img
+                    src={service.image}
+                    alt={service.title}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                  <span className="absolute right-2.5 bottom-2.5 w-8 h-8 rounded-full bg-[#0e5bd8] text-white flex items-center justify-center shadow-md group-hover:bg-[#0a4ab3] transition-colors">
+                    <ArrowRight className="w-4 h-4" />
+                  </span>
+                </button>
+                <div className="p-5 flex-1 flex flex-col">
+                  <button
+                    type="button"
+                    onClick={() => onSelectService(service.id)}
+                    className="text-left cursor-pointer"
+                  >
+                    <h3 className="font-display font-bold text-[20px] text-[#0a2351] group-hover:text-[#0e5bd8] transition-colors">
+                      {service.title}
+                    </h3>
+                  </button>
+                  <p className="mt-1.5 text-[14.5px] text-slate-600 flex-1">
+                    {service.description}
+                  </p>
+                  <div className="mt-3 flex items-center justify-between gap-2 text-[13px]">
+                    <span className="font-bold text-[#0a2351] tabular-nums">
+                      From {formatPkr(priceInfo.price)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onSelectService(service.id)}
+                      className="font-semibold text-[#0e5bd8] inline-flex items-center gap-1 tabular-nums cursor-pointer hover:underline"
+                    >
+                      {service.subProducts.length} items
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleAddService(service)}
+                    className={`mt-3.5 w-full inline-flex items-center justify-center gap-2 font-semibold text-[13.5px] py-2.5 px-4 rounded-full cursor-pointer transition-colors whitespace-nowrap ${
+                      isAdded
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-[#0e5bd8] hover:bg-[#0a4ab3] text-white'
+                    }`}
+                  >
+                    {isAdded ? (
+                      <>
+                        <Check className="w-4 h-4" />
+                        Added to Cart
+                      </>
+                    ) : (
+                      <>
+                        <ShoppingBag className="w-4 h-4" />
+                        Add to Cart
+                      </>
+                    )}
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
     </div>

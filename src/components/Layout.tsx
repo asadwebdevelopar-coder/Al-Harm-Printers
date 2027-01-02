@@ -1,5 +1,15 @@
 import { ReactNode, useState } from 'react';
-import { ArrowRight, Heart, Mail, MapPin, Menu, Phone, X } from 'lucide-react';
+import {
+  ArrowRight,
+  Heart,
+  Mail,
+  MapPin,
+  Menu,
+  Phone,
+  ShoppingBag,
+  X,
+} from 'lucide-react';
+import { useCart } from '../context/CartContext';
 import { useSiteContent } from '../context/SiteContentContext';
 import { NAV_ITEMS } from '../data/siteData';
 import { PageRoute } from '../types';
@@ -54,6 +64,7 @@ export function BrandLogo({ dark = false }: { dark?: boolean }) {
 
 export function Header({ activePage, onNavigate, onOpenQuote }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { itemCount, openCart } = useCart();
 
   const handleNav = (page: PageRoute) => {
     onNavigate(page);
@@ -95,7 +106,20 @@ export function Header({ activePage, onNavigate, onOpenQuote }: HeaderProps) {
           })}
         </nav>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={openCart}
+            aria-label={`Open shopping cart (${itemCount} items)`}
+            className="relative inline-flex items-center justify-center w-10 h-10 rounded-full border border-slate-200 hover:border-[#0e5bd8] text-[#0a2351] hover:text-[#0e5bd8] cursor-pointer transition-colors shrink-0"
+          >
+            <ShoppingBag className="w-4.5 h-4.5" />
+            {itemCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#0e5bd8] text-white text-[10.5px] font-bold flex items-center justify-center tabular-nums leading-none">
+                {itemCount > 99 ? '99+' : itemCount}
+              </span>
+            )}
+          </button>
           <button
             type="button"
             onClick={() => onOpenQuote()}

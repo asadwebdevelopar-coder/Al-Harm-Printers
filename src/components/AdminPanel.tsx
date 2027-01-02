@@ -15,14 +15,27 @@ import {
   RefreshCw,
   Save,
   Settings,
+  ShoppingBag,
   Star,
   Trash2,
   Upload,
 } from 'lucide-react';
+import {
+  formatPkr,
+  readLocalOrders,
+  writeLocalOrders,
+} from '../context/CartContext';
 import { useSiteContent } from '../context/SiteContentContext';
+import {
+  deleteOrderInSupabase,
+  fetchOrdersFromSupabase,
+  updateOrderStatusInSupabase,
+} from '../lib/supabaseStore';
 import {
   BlogPost,
   CustomSectionItem,
+  OrderRecord,
+  OrderStatus,
   PageRoute,
   PortfolioCategory,
   PortfolioItem,
@@ -38,6 +51,7 @@ type AdminTab =
   | 'brand'
   | 'services'
   | 'products'
+  | 'orders'
   | 'gallery'
   | 'blog'
   | 'reviews'
@@ -154,6 +168,8 @@ function ImageField({
 export function AdminPanel({ onClose }: AdminPanelProps) {
   const {
     content,
+    authToken,
+    authMode,
     adminEmail,
     storageMode,
     refreshContent,
@@ -168,6 +184,8 @@ export function AdminPanel({ onClose }: AdminPanelProps) {
   );
   const [saving, setSaving] = useState(false);
   const [refreshingReviews, setRefreshingReviews] = useState(false);
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [loadingOrders, setLoadingOrders] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
@@ -183,15 +201,124 @@ export function AdminPanel({ onClose }: AdminPanelProps) {
   const inFlightRef = useRef<Promise<boolean> | null>(null);
   const deletedReviewIdsRef = useRef<Set<string>>(new Set());
 
+  const fetchOrders = useCallback(async () => {
+    if (!authToken) return;
+    setLoadingOrders(true);
+    try {
+      if (authMode === 'supabase') {
+        const supaOrders = await fetchOrdersFromSupabase();
+        setOrders(supaOrders);
+        return;
+      }
+      if (authMode === 'supabase-unseeded') {
+        setOrders(readLocalOrders());
+        return;
+      }
+
+      const res = await fetch('/api/admin/orders', {
+        cache: 'no-store',
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        orders?: OrderRecord[];
+        storage?: string;
+      };
+      if (data.storage === 'ephemeral') {
+        setOrders(readLocalOrders());
+      } else if (Array.isArray(data.orders)) {
+        setOrders(data.orders);
+      }
+    } catch {
+      if (storageMode === 'ephemeral') {
+        setOrders(readLocalOrders());
+      }
+    } finally {
+      setLoadingOrders(false);
+    }
+  }, [authToken, authMode, storageMode]);
+
+  const handleUpdateOrderStatus = useCallback(
+    async (id: string, status: OrderStatus) => {
+      if (!authToken) return;
+      setOrders((prev) => {
+        const next = prev.map((o) => (o.id === id ? { ...o, status } : o));
+        if (storageMode === 'ephemeral') writeLocalOrders(next);
+        return next;
+      });
+      try {
+        if (authMode === 'supabase') {
+          await updateOrderStatusInSupabase(id, status);
+          setToast({
+            type: 'success',
+            text: `Order ${id} marked as ${status} in Supabase.`,
+          });
+          return;
+        }
+        const res = await fetch('/api/admin/orders', {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify({ id, status }),
+        });
+        if (!res.ok) {
+          throw new Error('Could not update order status.');
+        }
+        setToast({ type: 'success', text: `Order ${id} marked as ${status}.` });
+      } catch (err) {
+        setToast({
+          type: 'error',
+          text:
+            err instanceof Error
+              ? err.message
+              : 'Could not update order status.',
+        });
+      }
+    },
+    [authToken, authMode, storageMode]
+  );
+
+  const handleDeleteOrder = useCallback(
+    async (id: string) => {
+      if (!authToken) return;
+      setOrders((prev) => {
+        const next = prev.filter((o) => o.id !== id);
+        if (storageMode === 'ephemeral') writeLocalOrders(next);
+        return next;
+      });
+      try {
+        if (authMode === 'supabase') {
+          await deleteOrderInSupabase(id);
+          setToast({ type: 'success', text: `Order ${id} removed from Supabase.` });
+          return;
+        }
+        await fetch(`/api/admin/orders?id=${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${authToken}` },
+        });
+        setToast({ type: 'success', text: `Order ${id} removed.` });
+      } catch {
+        // ignore network error
+      }
+    },
+    [authToken, authMode, storageMode]
+  );
+
   useEffect(() => {
     void refreshContent();
-  }, [refreshContent]);
+    void fetchOrders();
+  }, [refreshContent, fetchOrders]);
 
   useEffect(() => {
     if (activeTab === 'reviews') {
       void refreshContent();
     }
-  }, [activeTab, refreshContent]);
+    if (activeTab === 'orders') {
+      void fetchOrders();
+    }
+  }, [activeTab, refreshContent, fetchOrders]);
 
   // Merge newly submitted customer reviews into draft.reviews without losing
   // in-progress edits or bringing back reviews removed in this admin session.
@@ -345,6 +472,7 @@ export function AdminPanel({ onClose }: AdminPanelProps) {
     { id: 'brand', label: 'Brand & Home', icon: Settings },
     { id: 'services', label: 'Services & Products', icon: Briefcase },
     { id: 'products', label: 'Products Page', icon: Package },
+    { id: 'orders', label: `Orders (${orders.length})`, icon: ShoppingBag },
     { id: 'gallery', label: 'Gallery', icon: ImageIcon },
     { id: 'blog', label: 'Blog', icon: BookOpen },
     { id: 'reviews', label: 'Reviews', icon: Star },
@@ -410,6 +538,11 @@ export function AdminPanel({ onClose }: AdminPanelProps) {
       id: slugifyId('prod'),
       title: 'New Product',
       subtitle: 'Custom Printing',
+      category: 'Packaging',
+      price: 1500,
+      unitLabel: 'per pack',
+      inStock: true,
+      variants: ['Standard Pack', 'Bulk Pack'],
       image: '',
       specs: 'High-quality custom finish',
     };
@@ -547,6 +680,23 @@ export function AdminPanel({ onClose }: AdminPanelProps) {
           </button>
         </div>
       </header>
+
+      {authMode === 'supabase-unseeded' && (
+        <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2 text-[12.5px] text-amber-900 text-center shrink-0">
+          Logged in with Supabase Auth! Run{' '}
+          <span className="font-mono font-semibold">database/schema.sql</span>{' '}
+          in your Supabase SQL Editor (and add your email to{' '}
+          <span className="font-mono font-semibold">admin_users</span>) to save
+          edits &amp; orders to Supabase.
+        </div>
+      )}
+
+      {storageMode === 'supabase' && authMode !== 'supabase-unseeded' && (
+        <div className="bg-emerald-50 border-b border-emerald-200 px-4 sm:px-6 py-2 text-[12.5px] text-emerald-900 text-center shrink-0">
+          Connected to <strong>Supabase</strong> — all products, services,
+          reviews, orders, and edits sync live with your database.
+        </div>
+      )}
 
       {storageMode === 'ephemeral' && (
         <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2 text-[12.5px] text-amber-900 text-center shrink-0">
@@ -1467,6 +1617,124 @@ export function AdminPanel({ onClose }: AdminPanelProps) {
                           />
                         </div>
                       </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <label className="block text-[12px] font-semibold text-slate-600 mb-1">
+                            Price (PKR)
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={prod.price ?? ''}
+                            placeholder="e.g. 2800"
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              updateDraft((prev) => ({
+                                ...prev,
+                                products: prev.products.map((p) =>
+                                  p.id === prod.id
+                                    ? {
+                                        ...p,
+                                        price:
+                                          val === '' ? undefined : Number(val),
+                                      }
+                                    : p
+                                ),
+                              }));
+                            }}
+                            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-[13.5px] tabular-nums"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[12px] font-semibold text-slate-600 mb-1">
+                            Unit Label
+                          </label>
+                          <input
+                            type="text"
+                            value={prod.unitLabel ?? ''}
+                            placeholder="e.g. per pack of 100"
+                            onChange={(e) =>
+                              updateDraft((prev) => ({
+                                ...prev,
+                                products: prev.products.map((p) =>
+                                  p.id === prod.id
+                                    ? { ...p, unitLabel: e.target.value }
+                                    : p
+                                ),
+                              }))
+                            }
+                            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-[13.5px]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[12px] font-semibold text-slate-600 mb-1">
+                            Category
+                          </label>
+                          <input
+                            type="text"
+                            value={prod.category ?? ''}
+                            placeholder="e.g. Packaging"
+                            onChange={(e) =>
+                              updateDraft((prev) => ({
+                                ...prev,
+                                products: prev.products.map((p) =>
+                                  p.id === prod.id
+                                    ? { ...p, category: e.target.value }
+                                    : p
+                                ),
+                              }))
+                            }
+                            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-[13.5px]"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+                        <div className="sm:col-span-3">
+                          <label className="block text-[12px] font-semibold text-slate-600 mb-1">
+                            Pack / Variant Options (comma separated)
+                          </label>
+                          <input
+                            type="text"
+                            value={(prod.variants || []).join(', ')}
+                            placeholder="e.g. 100 Cards, 250 Cards, 500 Cards"
+                            onChange={(e) =>
+                              updateDraft((prev) => ({
+                                ...prev,
+                                products: prev.products.map((p) =>
+                                  p.id === prod.id
+                                    ? {
+                                        ...p,
+                                        variants: e.target.value
+                                          .split(',')
+                                          .map((v) => v.trim())
+                                          .filter(Boolean),
+                                      }
+                                    : p
+                                ),
+                              }))
+                            }
+                            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-[13.5px]"
+                          />
+                        </div>
+                        <label className="inline-flex items-center gap-2 text-[13px] font-semibold text-slate-700 pb-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={prod.inStock !== false}
+                            onChange={(e) =>
+                              updateDraft((prev) => ({
+                                ...prev,
+                                products: prev.products.map((p) =>
+                                  p.id === prod.id
+                                    ? { ...p, inStock: e.target.checked }
+                                    : p
+                                ),
+                              }))
+                            }
+                            className="w-4 h-4 rounded border-slate-300 text-[#0e5bd8]"
+                          />
+                          In Stock
+                        </label>
+                      </div>
                       <ImageField
                         label="Product Image"
                         value={prod.image}
@@ -1484,6 +1752,147 @@ export function AdminPanel({ onClose }: AdminPanelProps) {
                     </div>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {/* ORDERS */}
+            {activeTab === 'orders' && (
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-display font-bold text-[24px] text-[#0a2351]">
+                      Customer Orders ({orders.length})
+                    </h2>
+                    <p className="text-[13.5px] text-slate-600">
+                      Orders placed from your online Products store appear here.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void fetchOrders()}
+                    className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold text-[13.5px] px-3.5 py-2 rounded-lg cursor-pointer"
+                  >
+                    <RefreshCw
+                      className={`w-4 h-4 ${loadingOrders ? 'animate-spin' : ''}`}
+                    />
+                    Refresh
+                  </button>
+                </div>
+
+                {orders.length === 0 ? (
+                  <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center">
+                    <ShoppingBag className="w-9 h-9 text-slate-300 mx-auto" />
+                    <p className="mt-3 font-semibold text-[#0a2351]">
+                      No orders yet
+                    </p>
+                    <p className="mt-1 text-[13.5px] text-slate-500">
+                      When customers order from the Products page, their order
+                      details will show up here.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {orders.map((order) => (
+                      <div
+                        key={order.id}
+                        className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h3 className="font-display font-bold text-[16.5px] text-[#0a2351] tabular-nums">
+                                {order.id}
+                              </h3>
+                              <span className="text-[12.5px] text-slate-500">
+                                {new Date(order.createdAt).toLocaleString()}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-[14px] font-semibold text-slate-800">
+                              {order.customerName} ·{' '}
+                              <a
+                                href={`tel:${order.phone}`}
+                                className="text-[#0e5bd8] hover:underline tabular-nums"
+                              >
+                                {order.phone}
+                              </a>
+                            </p>
+                            <p className="text-[13px] text-slate-600">
+                              {order.address}, {order.city} ·{' '}
+                              {order.paymentMethod === 'cod'
+                                ? 'Cash on Delivery'
+                                : 'Bank Transfer'}
+                            </p>
+                            {order.notes && (
+                              <p className="mt-1 text-[12.5px] text-slate-500">
+                                Note: {order.notes}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <select
+                              value={order.status}
+                              onChange={(e) =>
+                                void handleUpdateOrderStatus(
+                                  order.id,
+                                  e.target.value as OrderStatus
+                                )
+                              }
+                              aria-label={`Order ${order.id} status`}
+                              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] font-semibold text-[#0a2351]"
+                            >
+                              <option value="pending">Pending</option>
+                              <option value="confirmed">Confirmed</option>
+                              <option value="printing">Printing</option>
+                              <option value="delivered">Delivered</option>
+                              <option value="cancelled">Cancelled</option>
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteOrder(order.id)}
+                              title="Delete order"
+                              className="text-red-600 hover:bg-red-50 p-1.5 rounded-lg cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="border-t border-slate-100 pt-3 space-y-1.5 text-[13.5px]">
+                          {order.items.map((item, idx) => (
+                            <div
+                              key={`${order.id}-${idx}`}
+                              className="flex items-center justify-between gap-3"
+                            >
+                              <span className="text-slate-700">
+                                {item.title}
+                                {item.variant ? ` (${item.variant})` : ''} ×{' '}
+                                <span className="tabular-nums">
+                                  {item.quantity}
+                                </span>
+                              </span>
+                              <span className="font-semibold text-[#0a2351] tabular-nums">
+                                {formatPkr(item.price * item.quantity)}
+                              </span>
+                            </div>
+                          ))}
+                          <div className="flex items-center justify-between pt-2 border-t border-slate-100 font-bold text-[#0a2351]">
+                            <span>
+                              Total (Delivery:{' '}
+                              {order.deliveryFee === 0
+                                ? 'Free'
+                                : formatPkr(order.deliveryFee)}
+                              )
+                            </span>
+                            <span className="text-[#0e5bd8] tabular-nums">
+                              {formatPkr(order.total)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 

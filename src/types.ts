@@ -23,6 +23,8 @@ export interface ServiceSubProduct {
   turnaround: string;
   image: string;
   imageFit?: 'cover' | 'contain';
+  price?: number;
+  unitLabel?: string;
 }
 
 export interface ServiceItem {
@@ -42,6 +44,43 @@ export interface ProductItem {
   subtitle: string;
   image: string;
   specs: string;
+  price?: number;
+  unitLabel?: string;
+  category?: string;
+  inStock?: boolean;
+  variants?: string[];
+}
+
+export type OrderStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'printing'
+  | 'delivered'
+  | 'cancelled';
+
+export interface OrderLineItem {
+  productId: string;
+  title: string;
+  variant?: string;
+  price: number;
+  quantity: number;
+  image?: string;
+}
+
+export interface OrderRecord {
+  id: string;
+  customerName: string;
+  phone: string;
+  city: string;
+  address: string;
+  notes?: string;
+  paymentMethod: 'cod' | 'bank-transfer';
+  items: OrderLineItem[];
+  subtotal: number;
+  deliveryFee: number;
+  total: number;
+  status: OrderStatus;
+  createdAt: string;
 }
 
 export type PortfolioCategory =

@@ -412,15 +412,25 @@ export function sanitizeContent(input: unknown): Record<string, unknown> | null 
       const subProducts = subsIn
         .filter((sp): sp is Record<string, unknown> => Boolean(sp && typeof sp === 'object'))
         .slice(0, 120)
-        .map((sp) => ({
-          id: sanitizeText(sp.id, 120) || crypto.randomUUID(),
-          name: sanitizeText(sp.name, 200),
-          description: sanitizeText(sp.description, 1000),
-          spec: sanitizeText(sp.spec, 300),
-          turnaround: sanitizeText(sp.turnaround, 120),
-          image: sanitizeUrl(sp.image),
-          imageFit: sp.imageFit === 'contain' ? 'contain' : 'cover',
-        }));
+        .map((sp) => {
+          const rawPrice = Number(sp.price);
+          const price =
+            Number.isFinite(rawPrice) && rawPrice > 0
+              ? Math.round(rawPrice)
+              : undefined;
+          const unitLabel = sanitizeText(sp.unitLabel, 80);
+          return {
+            id: sanitizeText(sp.id, 120) || crypto.randomUUID(),
+            name: sanitizeText(sp.name, 200),
+            description: sanitizeText(sp.description, 1000),
+            spec: sanitizeText(sp.spec, 300),
+            turnaround: sanitizeText(sp.turnaround, 120),
+            image: sanitizeUrl(sp.image),
+            imageFit: sp.imageFit === 'contain' ? 'contain' : 'cover',
+            ...(price !== undefined ? { price } : {}),
+            ...(unitLabel ? { unitLabel } : {}),
+          };
+        });
 
       return {
         id: sanitizeText(s.id, 120) || crypto.randomUUID(),
@@ -438,13 +448,33 @@ export function sanitizeContent(input: unknown): Record<string, unknown> | null 
   const products = productsIn
     .filter((p): p is Record<string, unknown> => Boolean(p && typeof p === 'object'))
     .slice(0, 200)
-    .map((p) => ({
-      id: sanitizeText(p.id, 120) || crypto.randomUUID(),
-      title: sanitizeText(p.title, 200),
-      subtitle: sanitizeText(p.subtitle, 200),
-      image: sanitizeUrl(p.image),
-      specs: sanitizeText(p.specs, 500),
-    }));
+    .map((p) => {
+      const rawPrice = Number(p.price);
+      const price =
+        Number.isFinite(rawPrice) && rawPrice >= 0
+          ? Math.round(rawPrice)
+          : undefined;
+      const unitLabel = sanitizeText(p.unitLabel, 80);
+      const category = sanitizeText(p.category, 80);
+      const variants = Array.isArray(p.variants)
+        ? p.variants
+            .map((v) => sanitizeText(v, 80))
+            .filter((v) => v.length > 0)
+            .slice(0, 12)
+        : undefined;
+      return {
+        id: sanitizeText(p.id, 120) || crypto.randomUUID(),
+        title: sanitizeText(p.title, 200),
+        subtitle: sanitizeText(p.subtitle, 200),
+        image: sanitizeUrl(p.image),
+        specs: sanitizeText(p.specs, 500),
+        ...(price !== undefined ? { price } : {}),
+        ...(unitLabel ? { unitLabel } : {}),
+        ...(category ? { category } : {}),
+        ...(typeof p.inStock === 'boolean' ? { inStock: p.inStock } : {}),
+        ...(variants && variants.length > 0 ? { variants } : {}),
+      };
+    });
 
   const portfolioIn = Array.isArray(obj.portfolio) ? obj.portfolio : [];
   const portfolio = portfolioIn
@@ -729,4 +759,154 @@ export async function kvClearPublicReviews(): Promise<void> {
     },
     body: JSON.stringify(['DEL', KV_PUBLIC_REVIEWS_KEY]),
   }).catch(() => {});
+}
+
+const KV_ORDERS_KEY = 'alharm_orders';
+const ORDER_RATE_LIMIT_MAX = 15;
+const orderRateBuckets = new Map<string, RateBucket>();
+
+export const VALID_ORDER_STATUSES = new Set([
+  'pending',
+  'confirmed',
+  'printing',
+  'delivered',
+  'cancelled',
+]);
+
+export function checkOrderRateLimit(req: ApiRequest): boolean {
+  const key = `ord:${getClientIp(req)}`;
+  const now = Date.now();
+  const current = orderRateBuckets.get(key);
+  if (!current || now > current.resetAt) {
+    orderRateBuckets.set(key, {
+      count: 1,
+      resetAt: now + RATE_LIMIT_WINDOW_MS,
+    });
+    return true;
+  }
+  if (current.count >= ORDER_RATE_LIMIT_MAX) {
+    return false;
+  }
+  current.count += 1;
+  return true;
+}
+
+export function buildOrderRecord(
+  body: Record<string, unknown>
+): Record<string, unknown> | { error: string } {
+  const customerName = sanitizeText(body.customerName, 100);
+  const phone = sanitizeText(body.phone, 40);
+  const city = sanitizeText(body.city, 80) || 'Faisalabad';
+  const address = sanitizeText(body.address, 400);
+  const notes = sanitizeText(body.notes, 600);
+  const paymentMethod =
+    body.paymentMethod === 'bank-transfer' ? 'bank-transfer' : 'cod';
+
+  if (customerName.length < 2) {
+    return { error: 'Please enter your full name.' };
+  }
+  if (phone.length < 7) {
+    return { error: 'Please enter a valid phone or WhatsApp number.' };
+  }
+  if (address.length < 6) {
+    return { error: 'Please enter your delivery address.' };
+  }
+
+  const rawItems = Array.isArray(body.items) ? body.items : [];
+  if (rawItems.length === 0) {
+    return { error: 'Your cart is empty.' };
+  }
+
+  const items: {
+    productId: string;
+    title: string;
+    variant?: string;
+    price: number;
+    quantity: number;
+    image?: string;
+  }[] = [];
+
+  for (const raw of rawItems.slice(0, 40)) {
+    if (!raw || typeof raw !== 'object') continue;
+    const rec = raw as Record<string, unknown>;
+    const title = sanitizeText(rec.title, 200);
+    const productId = sanitizeText(rec.productId, 120) || 'item';
+    const variant = sanitizeText(rec.variant, 80);
+    const image = sanitizeUrl(rec.image);
+    const rawPrice = Number(rec.price);
+    const rawQty = Number(rec.quantity);
+    if (!title || !Number.isFinite(rawPrice) || rawPrice <= 0) continue;
+    const price = Math.min(5_000_000, Math.round(rawPrice));
+    const quantity = Number.isFinite(rawQty)
+      ? Math.min(500, Math.max(1, Math.round(rawQty)))
+      : 1;
+    items.push({
+      productId,
+      title,
+      ...(variant ? { variant } : {}),
+      price,
+      quantity,
+      ...(image ? { image } : {}),
+    });
+  }
+
+  if (items.length === 0) {
+    return { error: 'No valid products found in your order.' };
+  }
+
+  const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const deliveryFee = subtotal >= 5000 ? 0 : 250;
+  const total = subtotal + deliveryFee;
+  const orderNum = crypto.randomInt(1000, 9999);
+
+  return {
+    id: `ORD-${orderNum}-${Date.now().toString(36).slice(-3).toUpperCase()}`,
+    customerName,
+    phone,
+    city,
+    address,
+    ...(notes ? { notes } : {}),
+    paymentMethod,
+    items,
+    subtotal,
+    deliveryFee,
+    total,
+    status: 'pending',
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export async function kvGetOrders(): Promise<Record<string, unknown>[]> {
+  const kv = getKvConfig();
+  if (!kv) return [];
+  const res = await fetch(`${kv.url}/get/${KV_ORDERS_KEY}`, {
+    headers: { Authorization: `Bearer ${kv.token}` },
+  });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { result?: string | null };
+  if (!data.result) return [];
+  const parsed = JSON.parse(data.result);
+  return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
+}
+
+export async function kvSetOrders(
+  orders: Record<string, unknown>[]
+): Promise<void> {
+  const kv = getKvConfig();
+  if (!kv) return;
+  const res = await fetch(kv.url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${kv.token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify([
+      'SET',
+      KV_ORDERS_KEY,
+      JSON.stringify(orders.slice(0, 300)),
+    ]),
+  });
+  if (!res.ok) {
+    throw new Error('Failed to save orders to KV storage.');
+  }
 }
