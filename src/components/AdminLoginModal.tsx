@@ -446,7 +446,7 @@ export function AdminLoginModal({
                     {error.toLowerCase().includes('invalid') && (
                       <p className="text-[11.5px] font-normal text-rose-600 leading-snug">
                         {status?.storage === 'supabase'
-                          ? 'Make sure this user is added in Supabase Authentication → Users and listed in public.admin_users. Password is case-sensitive.'
+                          ? 'Make sure this user is added & Auto-Confirmed in Supabase Authentication → Users, and added to public.admin_users. Password is case-sensitive.'
                           : `Make sure both match your configured ${
                               status?.storage === 'disk'
                                 ? 'AI Studio Secrets (ADMIN_EMAIL / ADMIN_PASSWORD)'

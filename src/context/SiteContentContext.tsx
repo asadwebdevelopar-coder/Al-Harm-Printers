@@ -330,6 +330,8 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
         }
       };
 
+      let supabaseAuthError: string | null = null;
+
       if (isSupabaseConfigured && supabase) {
         resetSupabaseSchemaCache();
         try {
@@ -339,7 +341,9 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
               password: cleanPassword,
             });
 
-          if (!supaErr && supaData.session && supaData.user) {
+          if (supaErr) {
+            supabaseAuthError = supaErr.message || 'Invalid email or password.';
+          } else if (supaData.session && supaData.user) {
             const userEmail = supaData.user.email || cleanEmail;
             const roleCheck = await verifySupabaseAdmin(userEmail);
 
@@ -349,7 +353,7 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
               const serverOk = await tryServerLogin();
               if (serverOk) return;
               throw new Error(
-                'This email is not authorized in public.admin_users yet. Add it in Supabase SQL Editor.'
+                'This email is signed in, but is not added to public.admin_users yet. Run the admin_users INSERT query in Supabase SQL Editor.'
               );
             }
 
@@ -407,11 +411,16 @@ export function SiteContentProvider({ children }: { children: ReactNode }) {
         storage?: StorageMode;
         error?: string;
       }>(res);
-      if (!data) {
-        throw new Error('Invalid email or password.');
-      }
-      if (!res.ok || !data.token) {
-        throw new Error(data.error || 'Invalid email or password.');
+      if (!data || !res.ok || !data.token) {
+        if (supabaseAuthError) {
+          if (/email not confirmed/i.test(supabaseAuthError)) {
+            throw new Error(
+              'Email not confirmed in Supabase. Open Supabase → Authentication → Users and confirm this user.'
+            );
+          }
+          throw new Error('Invalid email or password.');
+        }
+        throw new Error(data?.error || 'Invalid email or password.');
       }
       if (data.storage) {
         setStorageMode(data.storage);

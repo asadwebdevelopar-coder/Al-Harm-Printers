@@ -691,7 +691,7 @@ export function AdminPanel({ onClose }: AdminPanelProps) {
         </div>
       )}
 
-      {storageMode === 'supabase' && authMode !== 'supabase-unseeded' && (
+      {authMode === 'supabase' && (
         <div className="bg-emerald-50 border-b border-emerald-200 px-4 sm:px-6 py-2 text-[12.5px] text-emerald-900 text-center shrink-0">
           Connected to <strong>Supabase</strong> — all products, services,
           reviews, orders, and edits sync live with your database.
